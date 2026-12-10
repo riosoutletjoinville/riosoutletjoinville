@@ -1,35 +1,10 @@
 // src/lib/nfe/storage-service.ts
-import { createClient } from '@supabase/supabase-js';
+import 'server-only';
+
+import { getAdminClient } from '@/lib/supabase-admin';
 
 export class NFeStorageService {
-  private supabase;
-  public bucketUrl: string;
-  public xmlBucketUrl: string;
-  public danfeBucketUrl: string;
-
-  constructor() {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-    
-    this.supabase = createClient(supabaseUrl, supabaseKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false
-      }
-    });
-
-    // URL BASE DO STORAGE
-    this.bucketUrl = `${supabaseUrl}/storage/v1/object/public`;
-    
-    // URL ESPECÍFICA DE CADA BUCKET
-    this.xmlBucketUrl = `${this.bucketUrl}/nfe-xml`;
-    this.danfeBucketUrl = `${this.bucketUrl}/nfe-danfe`;
-
-    console.log('✅ Storage Service inicializado');
-    console.log('📌 Bucket URL base:', this.bucketUrl);
-    console.log('📌 XML Bucket URL:', this.xmlBucketUrl);
-    console.log('📌 DANFE Bucket URL:', this.danfeBucketUrl);
-  }
+  private supabase = getAdminClient();
 
   async salvarXML(chave: string, xml: string, numero: number, serie: number) {
     try {
@@ -50,14 +25,6 @@ export class NFeStorageService {
       // Converter string XML para Blob
       const blob = new Blob([xml], { type: 'application/xml' });
 
-      // Verificar se arquivo já existe
-      const { data: existing } = await this.supabase.storage
-        .from('nfe-xml')
-        .list(filePath.split('/')[0], {
-          limit: 1,
-          search: fileName
-        });
-
       // Fazer upload
       const { data, error } = await this.supabase.storage
         .from('nfe-xml')
@@ -72,36 +39,18 @@ export class NFeStorageService {
         throw error;
       }
 
-      // URL completa do arquivo no bucket
-      const arquivoUrl = `${this.xmlBucketUrl}/${filePath}`;
-      
-      // URL assinada (válida por 30 dias)
-      const { data: signedData } = await this.supabase.storage
-        .from('nfe-xml')
-        .createSignedUrl(filePath, 60 * 60 * 24 * 30);
-
-      console.log('✅ XML salvo com sucesso:', {
-        path: filePath,
-        url: arquivoUrl,
-        signed: signedData?.signedUrl
-      });
+      console.log('✅ XML salvo com sucesso:', { path: filePath });
 
       return {
         success: true,
         path: filePath,
-        bucketUrl: this.xmlBucketUrl,
-        url: arquivoUrl,
-        signedUrl: signedData?.signedUrl,
         fullPath: data?.fullPath,
         id: data?.id
       };
 
     } catch (error) {
       console.error('❌ Erro ao salvar XML:', error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Erro desconhecido'
-      };
+      throw error;
     }
   }
 
@@ -135,29 +84,18 @@ export class NFeStorageService {
         throw error;
       }
 
-      // URL pública do DANFE no bucket
-      const arquivoUrl = `${this.danfeBucketUrl}/${filePath}`;
-
-      console.log('✅ DANFE salvo com sucesso:', {
-        path: filePath,
-        url: arquivoUrl
-      });
+      console.log('✅ DANFE salvo com sucesso:', { path: filePath });
 
       return {
         success: true,
         path: filePath,
-        bucketUrl: this.danfeBucketUrl,
-        url: arquivoUrl,
         fullPath: data?.fullPath,
         id: data?.id
       };
 
     } catch (error) {
       console.error('❌ Erro ao salvar DANFE:', error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Erro desconhecido'
-      };
+      throw error;
     }
   }
 
@@ -201,17 +139,16 @@ export class NFeStorageService {
     try {
       const { data: nfe } = await this.supabase
         .from('notas_fiscais')
-        .select('caminho_danfe')
+        .select('id')
         .eq('chave_acesso', chave)
         .single();
 
-      if (!nfe?.caminho_danfe) {
+      if (!nfe?.id) {
         console.log('⚠️ Caminho do DANFE não encontrado para chave:', chave);
         return null;
       }
 
-      // URL completa no bucket
-      return `${this.danfeBucketUrl}/${nfe.caminho_danfe}`;
+      return `/api/nfe/${nfe.id}/documento?tipo=danfe`;
 
     } catch (error) {
       console.error('❌ Erro ao buscar DANFE:', error);
@@ -276,10 +213,7 @@ export class NFeStorageService {
         return [];
       }
 
-      return data.map(item => ({
-        ...item,
-        url: `${this.xmlBucketUrl}/${path ? path + '/' : ''}${item.name}`
-      }));
+      return data;
 
     } catch (error) {
       console.error('❌ Erro ao listar XMLs:', error);
@@ -300,10 +234,7 @@ export class NFeStorageService {
         return [];
       }
 
-      return data.map(item => ({
-        ...item,
-        url: `${this.danfeBucketUrl}/${path ? path + '/' : ''}${item.name}`
-      }));
+      return data;
 
     } catch (error) {
       console.error('❌ Erro ao listar DANFEs:', error);

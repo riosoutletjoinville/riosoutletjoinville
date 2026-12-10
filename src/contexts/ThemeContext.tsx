@@ -1,61 +1,64 @@
-// contexts/ThemeContext.tsx
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-type Theme = 'dark' | 'light';
+export type ThemePreference = "system" | "light" | "dark";
 
 interface ThemeContextType {
-  theme: Theme;
-  toggleTheme: () => void;
+  theme: ThemePreference;
+  setTheme: (theme: ThemePreference) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+function isThemePreference(value: string | null): value is ThemePreference {
+  return value === "system" || value === "light" || value === "dark";
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('light');
-  const [mounted, setMounted] = useState(false);
+  const [theme, setThemeState] = useState<ThemePreference>("system");
+  const [preferenceLoaded, setPreferenceLoaded] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-    
-    // Verifica tema salvo ou preferência do sistema
-    const savedTheme = localStorage.getItem('theme') as Theme;
-    const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    
-    const initialTheme = savedTheme || systemTheme;
-    setTheme(initialTheme);
-    
-    // Aplica a classe ao elemento html
-    if (initialTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
+    let preference: ThemePreference = "system";
+    try {
+      const savedTheme = localStorage.getItem("theme");
+      if (isThemePreference(savedTheme)) preference = savedTheme;
+    } catch (error) {
+      console.error("Não foi possível ler a preferência de tema:", error);
     }
+    setThemeState(preference);
+    setPreferenceLoaded(true);
   }, []);
 
-  const toggleTheme = () => {
-    const newTheme = theme === 'light' ? 'dark' : 'light';
-    setTheme(newTheme);
-    
-    // Aplica/remove a classe dark no html
-    if (newTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-    
-    localStorage.setItem('theme', newTheme);
-  };
+  useEffect(() => {
+    if (!preferenceLoaded) return;
 
-  // Evita flash de tema incorreto durante o hydration
-  if (!mounted) {
-    return <div className={theme}>{children}</div>;
-  }
+    const systemPreference = window.matchMedia("(prefers-color-scheme: dark)");
+    const applyTheme = () => {
+      document.documentElement.classList.toggle(
+        "dark",
+        theme === "dark" || (theme === "system" && systemPreference.matches),
+      );
+    };
+
+    applyTheme();
+    systemPreference.addEventListener("change", applyTheme);
+    return () => systemPreference.removeEventListener("change", applyTheme);
+  }, [theme, preferenceLoaded]);
+
+  const setTheme = useCallback((preference: ThemePreference) => {
+    try {
+      localStorage.setItem("theme", preference);
+    } catch (error) {
+      console.error("Não foi possível salvar a preferência de tema:", error);
+    }
+    setThemeState(preference);
+  }, []);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      <div className={theme}>{children}</div>
+    <ThemeContext.Provider value={{ theme, setTheme }}>
+      {children}
     </ThemeContext.Provider>
   );
 }
@@ -63,7 +66,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 export function useTheme() {
   const context = useContext(ThemeContext);
   if (context === undefined) {
-    throw new Error('useTheme must be used within a ThemeProvider');
+    throw new Error("useTheme must be used within a ThemeProvider");
   }
   return context;
 }

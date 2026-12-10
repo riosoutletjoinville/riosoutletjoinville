@@ -1,5 +1,5 @@
 // src/lib/products.ts
-import { getAdminClient, supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { mercadoLivreService } from "./mercadolibre";
 import { SupabaseClient } from "@supabase/supabase-js";
 

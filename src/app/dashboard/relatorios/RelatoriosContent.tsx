@@ -845,7 +845,7 @@ export default function RelatoriosContent() {
               {reportData.movimentosFinanceiros.map((movimento, index) => (
                 <div key={index} className="p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
                   <p className="font-medium text-gray-900 mb-3">{movimento.mes}</p>
-                  <div className="grid grid-cols-3 gap-4 text-sm">
+                  <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
                     <div className="text-center">
                       <div className="text-green-600 font-semibold">Entradas</div>
                       <div className="font-bold text-green-700 mt-1">

@@ -1,6 +1,8 @@
 // src/app/api/clientes/auth/login/route.ts
-import { supabase } from '@/lib/supabase';
-import crypto from 'crypto';
+import 'server-only';
+
+import { getAdminClient } from '@/lib/supabase-admin';
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { Cliente } from '@/types';
 
@@ -32,7 +34,7 @@ export async function createClienteSession(clienteId: string): Promise<{ token: 
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + 30); // 30 dias
 
-  const { error } = await supabase
+  const { error } = await getAdminClient()
     .from('cliente_sessoes')
     .insert({
       cliente_id: clienteId,
@@ -49,7 +51,9 @@ export async function createClienteSession(clienteId: string): Promise<{ token: 
 }
 
 export class ClienteAuthService {
-  private supabase = supabase;
+  private get supabase() {
+    return getAdminClient();
+  }
 
   async loginCliente({ email, senha }: ClienteLoginData): Promise<AuthResponse> {
     try {
@@ -112,6 +116,7 @@ export class ClienteAuthService {
 
       if (sessaoError) {
         console.error('Erro ao criar sessão:', sessaoError);
+        return { success: false, error: 'Não foi possível iniciar a sessão' };
       }
 
       const { senha: _, ...clienteSemSenha } = cliente;
@@ -124,12 +129,22 @@ export class ClienteAuthService {
 
   async cadastrarCliente(dados: ClienteCadastroData): Promise<AuthResponse> {
     try {
+      if (
+        typeof dados.senha !== "string" ||
+        dados.senha.length < 8 ||
+        dados.senha.length > 128
+      ) {
+        return { success: false, error: "A senha deve ter entre 8 e 128 caracteres" };
+      }
+
       // Verificar se email já existe
-      const { data: existente } = await this.supabase
+      const { data: existente, error: buscaError } = await this.supabase
         .from('clientes')
         .select('id')
         .eq('email', dados.email.toLowerCase().trim())
-        .single();
+        .maybeSingle();
+
+      if (buscaError) throw buscaError;
 
       if (existente) {
         return { success: false, error: 'Email já cadastrado' };
@@ -169,13 +184,17 @@ export class ClienteAuthService {
       const expiraEm = new Date();
       expiraEm.setDate(expiraEm.getDate() + 30);
 
-      await this.supabase
+      const { error: sessaoError } = await this.supabase
         .from('cliente_sessoes')
         .insert({
           cliente_id: cliente.id,
           token_sessao: token,
           expira_em: expiraEm.toISOString()
         });
+      if (sessaoError) {
+        await this.supabase.from('clientes').delete().eq('id', cliente.id);
+        throw sessaoError;
+      }
 
       const { senha: _, ...clienteSemSenha } = cliente;
       return { success: true, token, cliente: clienteSemSenha as Cliente };
@@ -217,14 +236,11 @@ export class ClienteAuthService {
   }
 
   async logoutCliente(token: string): Promise<void> {
-    try {
-      await this.supabase
-        .from('cliente_sessoes')
-        .delete()
-        .eq('token_sessao', token);
-    } catch (error) {
-      console.error('Erro no logout:', error);
-    }
+    const { error } = await this.supabase
+      .from('cliente_sessoes')
+      .delete()
+      .eq('token_sessao', token);
+    if (error) throw error;
   }
 }
 

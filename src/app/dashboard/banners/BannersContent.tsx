@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
-import { supabase, getAdminClient } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { toast } from "react-hot-toast";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 
@@ -75,26 +75,19 @@ export default function BannersContent() {
     setUploading(true);
 
     try {
-      const adminClient = getAdminClient();
-      const fileExt = file.name.split(".").pop();
-      const fileName = `banner-${Date.now()}.${fileExt}`;
-
-      const { data, error } = await adminClient.storage
-        .from("banners")
-        .upload(fileName, file, {
-          cacheControl: "3600",
-          upsert: false,
-        });
-
-      if (error) throw error;
-
-      const { data: { publicUrl } } = adminClient.storage
-        .from("banners")
-        .getPublicUrl(fileName);
+      const formData = new FormData();
+      formData.set("bucket", "banners");
+      formData.set("file", file);
+      const response = await fetch("/api/admin/storage", {
+        method: "POST",
+        body: formData,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Erro no upload");
 
       setBannerEditando((prev) => ({
         ...prev!,
-        imagem_url: publicUrl,
+        imagem_url: result.publicUrl,
       }));
       
       toast.success("Imagem enviada com sucesso!");
@@ -115,8 +108,6 @@ export default function BannersContent() {
     }
 
     try {
-      const adminClient = getAdminClient();
-
       const bannerData = {
         titulo: formData.titulo,
         subtitulo: formData.subtitulo,
@@ -127,22 +118,17 @@ export default function BannersContent() {
         imagem_url: bannerEditando.imagem_url,
       };
 
-      if (bannerEditando?.id) {
-        const { error } = await adminClient
-          .from("banners")
-          .update(bannerData)
-          .eq("id", bannerEditando.id);
-
-        if (error) throw error;
-        toast.success("Banner atualizado com sucesso!");
-      } else {
-        const { error } = await adminClient
-          .from("banners")
-          .insert([bannerData]);
-
-        if (error) throw error;
-        toast.success("Banner criado com sucesso!");
-      }
+      const response = await fetch("/api/admin/banners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save",
+          banner: { ...bannerData, id: bannerEditando?.id },
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Erro ao salvar banner");
+      toast.success(bannerEditando?.id ? "Banner atualizado com sucesso!" : "Banner criado com sucesso!");
 
       setModalAberto(false);
       setBannerEditando(null);
@@ -159,21 +145,13 @@ export default function BannersContent() {
     }
 
     try {
-      const adminClient = getAdminClient();
-
-      const imagePath = banner.imagem_url.split("/").pop();
-      if (imagePath) {
-        await adminClient.storage
-          .from("banners")
-          .remove([imagePath]);
-      }
-
-      const { error } = await adminClient
-        .from("banners")
-        .delete()
-        .eq("id", banner.id);
-
-      if (error) throw error;
+      const response = await fetch("/api/admin/banners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete", id: banner.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Erro ao excluir banner");
 
       toast.success("Banner excluído com sucesso!");
       await carregarBanners();
@@ -203,17 +181,16 @@ export default function BannersContent() {
     const toastId = toast.loading("Salvando nova ordem...");
 
     try {
-      const adminClient = getAdminClient();
-      
-      // Atualizar cada banner com sua nova ordem
-      for (const banner of novosBanners) {
-        const { error } = await adminClient
-          .from("banners")
-          .update({ ordem: banner.ordem })
-          .eq("id", banner.id);
-
-        if (error) throw error;
-      }
+      const response = await fetch("/api/admin/banners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reorder",
+          items: novosBanners.map(({ id, ordem }) => ({ id, ordem })),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Erro ao salvar ordem");
       
       // Atualizar toast para sucesso
       toast.success(`Ordem atualizada! Banner movido da posição ${result.source.index + 1} para ${result.destination.index + 1}`, {

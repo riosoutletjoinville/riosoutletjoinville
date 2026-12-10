@@ -34,6 +34,9 @@ export interface Cliente {
   telefone: string
   endereco: string
   created_at: string
+  ativo?: boolean
+  ativo_login?: boolean
+  tipo_cliente?: 'fisica' | 'juridica'
 }
 
 export interface Pedido {

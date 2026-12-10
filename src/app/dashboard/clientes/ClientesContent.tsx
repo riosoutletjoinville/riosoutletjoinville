@@ -464,10 +464,10 @@ export default function ClientesContent() {
 
   // ==================== RENDER ====================
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6 p-3 sm:p-4 lg:p-6">
       {/* Header */}
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Clientes</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold sm:text-3xl">Clientes</h1>
         <Button onClick={handleNewClient}>
           <Plus className="mr-2 h-4 w-4" />
           Novo Cliente
@@ -633,7 +633,7 @@ export default function ClientesContent() {
                 </div>
 
                 {/* Endereço */}
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <Label>CEP</Label>
                     <Input
@@ -658,8 +658,8 @@ export default function ClientesContent() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-4">
-                  <div className="col-span-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="sm:col-span-2">
                     <Label>Endereço</Label>
                     <Input
                       value={formData.endereco}

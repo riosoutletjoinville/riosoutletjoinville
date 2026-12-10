@@ -328,7 +328,9 @@ export default function PedidosContent() {
         return {
           ...pedido,
           nfe_status: nfMaisRecente?.status || "pendente",
-          nfe_url: nfMaisRecente?.danfe_url || null,
+          nfe_url: nfMaisRecente?.id
+            ? `/api/nfe/${nfMaisRecente.id}/documento?tipo=danfe`
+            : null,
         };
       });
 
@@ -1454,6 +1456,7 @@ export default function PedidosContent() {
       } else {
         // Se for um blob/base64, criar link para download
         const response = await fetch(pedido.nfe_url);
+        if (!response.ok) throw new Error("Falha ao baixar DANFE");
         const blob = await response.blob();
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement("a");

@@ -46,7 +46,6 @@ function SucessoContent() {
   };
 
 const handleLogout = () => {
-  localStorage.removeItem("cliente_token");
   // Opcional: limpar também outros dados de sessão
   sessionStorage.removeItem("pedido_logado_atual");
   sessionStorage.removeItem("should_clear_cart");
@@ -56,25 +55,14 @@ const handleLogout = () => {
   // Verificar se cliente está logado
   useEffect(() => {
     const verificarCliente = async () => {
-      const token = localStorage.getItem("cliente_token");
-
-      if (token) {
-        try {
-          const response = await fetch("/api/clientes/auth/me", {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          });
-
+      try {
+        const response = await fetch("/api/clientes/auth/me", { cache: "no-store" });
+        if (response.ok) {
           const data = await response.json();
-
-          if (data.success && data.user) {
-            console.log("✅ Cliente autenticado na página de sucesso");
-            setCliente(data.user);
-          }
-        } catch (error) {
-          console.error("Erro ao verificar cliente:", error);
+          if (data.success && data.user) setCliente(data.user);
         }
+      } catch (error) {
+        console.error("Erro ao verificar cliente:", error);
       }
 
       setLoading(false);

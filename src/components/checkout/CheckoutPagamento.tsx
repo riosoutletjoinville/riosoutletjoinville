@@ -33,7 +33,7 @@ export function CheckoutPagamento({
       </h3>
 
       {/* Opções de Pagamento */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <button
           onClick={() => setFormaPagamento("cartao")}
           className={`p-4 border rounded-lg flex flex-col items-center gap-2 transition-all ${

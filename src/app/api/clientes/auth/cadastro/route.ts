@@ -1,22 +1,51 @@
 //src/app/api/clientes/auth/cadastro/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { clienteAuthService } from '@/lib/cliente-auth';
+import type { ClienteCadastroData } from '@/lib/cliente-auth';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
-    const dados = await request.json();
+    const body: unknown = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Dados de cadastro inválidos" }, { status: 400 });
+    }
+    const input = body as Record<string, unknown>;
 
-    const camposObrigatorios = ['email', 'senha', 'nome', 'sobrenome', 'cpf'];
+    const camposObrigatorios = ["email", "senha", "nome", "sobrenome", "cpf"];
     for (const campo of camposObrigatorios) {
-      if (!dados[campo]) {
+      if (typeof input[campo] !== "string" || !input[campo].trim()) {
         return NextResponse.json(
           { error: `Campo ${campo} é obrigatório` },
-          { status: 400 }
+          { status: 400 },
         );
       }
     }
 
+    const email = (input.email as string).trim().toLowerCase();
+    const senha = input.senha as string;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ error: "E-mail inválido" }, { status: 400 });
+    }
+    if (senha.length < 8 || senha.length > 128) {
+      return NextResponse.json(
+        { error: "A senha deve ter entre 8 e 128 caracteres" },
+        { status: 400 },
+      );
+    }
+    if (input.tipo_cliente !== undefined && !["fisica", "juridica"].includes(String(input.tipo_cliente))) {
+      return NextResponse.json({ error: "Tipo de cliente inválido" }, { status: 400 });
+    }
+
+    const dados: ClienteCadastroData = {
+      email,
+      senha,
+      nome: (input.nome as string).trim(),
+      sobrenome: (input.sobrenome as string).trim(),
+      cpf: (input.cpf as string).trim(),
+      telefone: typeof input.telefone === "string" ? input.telefone.trim() : "",
+      tipo_cliente: input.tipo_cliente === "juridica" ? "juridica" : "fisica",
+    };
     const result = await clienteAuthService.cadastrarCliente(dados);
 
     if (!result.success) {
@@ -37,15 +66,14 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json({
       success: true,
       cliente: result.cliente,
-      token: result.token
     });
 
-    // Set cookie com o token - AGORA result.token é garantido como string
     response.cookies.set('cliente_token', result.token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 30 * 24 * 60 * 60 // 30 dias
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60
     });
 
     return response;

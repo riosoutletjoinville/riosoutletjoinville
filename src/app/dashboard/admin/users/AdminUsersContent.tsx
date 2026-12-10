@@ -3,12 +3,6 @@
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect } from "react";
-import {
-  listUsersAdmin,
-  createUserAdmin,
-  getSupabaseAdmin,
-  getAdminClient,
-} from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,19 +84,14 @@ export default function AdminUsersContent() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
 
   useEffect(() => {
-    if (!getSupabaseAdmin) {
-      setError(
-        "Service role key não configurada. Configure NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY no .env.local"
-      );
-      return;
-    }
     loadUsers();
-    loadUsuarios();
   }, []);
 
   const loadUsers = async () => {
     try {
-      const data = await listUsersAdmin();
+      const response = await fetch("/api/admin/users");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Erro ao carregar usuários");
       const mappedUsers: User[] = (data.users || []).map(
         (supabaseUser: SupabaseUser) => ({
           id: supabaseUser.id,
@@ -115,28 +104,12 @@ export default function AdminUsersContent() {
         })
       );
       setUsers(mappedUsers);
+      setUsuarios(data.usuarios || []);
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : "Erro desconhecido";
       console.error("Erro ao carregar usuários:", error);
       setError(`Erro ao carregar usuários: ${errorMessage}`);
-    }
-  };
-
-  const loadUsuarios = async () => {
-    try {
-      const supabase = getSupabaseAdmin();
-      if (!supabase) throw new Error("Supabase client não inicializado");
-
-      const { data, error } = await supabase
-        .from("usuarios")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      setUsuarios(data || []);
-    } catch (error) {
-      console.error("Erro ao carregar usuários:", error);
     }
   };
 
@@ -160,10 +133,15 @@ export default function AdminUsersContent() {
     setError("");
 
     try {
-      await createUserAdmin(newUser.email, newUser.password);
+      const response = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "create", ...newUser }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Erro ao criar usuário");
       setNewUser({ email: "", password: "" });
       loadUsers();
-      loadUsuarios();
 
       Swal.fire({
         icon: "success",
@@ -183,11 +161,6 @@ export default function AdminUsersContent() {
   };
 
   const handleEditUser = async (user: User) => {
-    if (!getSupabaseAdmin()) {
-      Swal.fire("Erro", "Service role não configurada", "error");
-      return;
-    }
-
     const userTipo = getUserTipo(user.id, user.email);
     const currentPhone = user.user_metadata?.phone || user.phone || "";
 
@@ -285,44 +258,13 @@ export default function AdminUsersContent() {
     if (result.isConfirmed && result.value) {
       try {
         const formValues = result.value;
-        const updateData: {
-          email: string;
-          user_metadata?: UserMetadata;
-          password?: string;
-        } = {
-          email: formValues.email,
-          user_metadata: {
-            ...user.user_metadata,
-            name: formValues.name,
-            phone: formValues.phone,
-          },
-        };
-
-        if (formValues.password) {
-          updateData.password = formValues.password;
-        }
-
-        const adminClient = getAdminClient();
-        const { error: authError } =
-          await adminClient.auth.admin.updateUserById(user.id, updateData);
-
-        if (authError) throw authError;
-
-        const supabase = getSupabaseAdmin();
-        if (supabase) {
-          const { error: usuarioError } = await supabase
-            .from("usuarios")
-            .update({
-              tipo: formValues.tipo,
-              nome: formValues.name,
-              email: formValues.email,
-              phone: formValues.phone,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", user.id);
-
-          if (usuarioError) throw usuarioError;
-        }
+        const response = await fetch("/api/admin/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "update", id: user.id, ...formValues }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Erro ao atualizar usuário");
 
         Swal.fire({
           icon: "success",
@@ -333,7 +275,6 @@ export default function AdminUsersContent() {
         });
 
         loadUsers();
-        loadUsuarios();
       } catch (error: unknown) {
         const errorMessage =
           error instanceof Error ? error.message : "Erro desconhecido";
@@ -362,14 +303,13 @@ export default function AdminUsersContent() {
 
     if (result.isConfirmed) {
       try {
-        const adminClient = getAdminClient();
-        const { error } = await adminClient.auth.admin.deleteUser(user.id);
-        if (error) throw error;
-
-        const supabase = getSupabaseAdmin();
-        if (supabase) {
-          await supabase.from("usuarios").delete().eq("id", user.id);
-        }
+        const response = await fetch("/api/admin/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "delete", id: user.id }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Erro ao excluir usuário");
 
         Swal.fire({
           icon: "success",
@@ -380,7 +320,6 @@ export default function AdminUsersContent() {
         });
 
         loadUsers();
-        loadUsuarios();
       } catch (error: unknown) {
         const errorMessage =
           error instanceof Error ? error.message : "Erro desconhecido";
@@ -490,18 +429,6 @@ export default function AdminUsersContent() {
       }
     }
   };
-
-  if (!getSupabaseAdmin()) {
-    return (
-      <div className="space-y-6">
-        <h1 className="text-3xl font-bold">Gerenciar Usuários</h1>
-        <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg">
-          Service role key não configurada. Configure a variável de ambiente
-          NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY no arquivo .env.local
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">

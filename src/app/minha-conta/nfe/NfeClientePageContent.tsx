@@ -22,8 +22,8 @@ interface NFeCliente {
   valor_total: number;
   pedido_id: string;
   pedido_numero: string;
-  danfe_url?: string;
-  xml_url?: string;
+  danfe_url?: string | null;
+  xml_url?: string | null;
 }
 
 export default function NFeClientePageContent() {
@@ -73,7 +73,7 @@ export default function NFeClientePageContent() {
 
   const handleDownloadXML = async (nfeId: string) => {
     try {
-      const response = await fetch(`/api/clientes/nfe/${nfeId}/xml`);
+      const response = await fetch(`/api/nfe/${nfeId}/documento?tipo=xml`);
       if (response.ok) {
         const blob = await response.blob();
         const url = window.URL.createObjectURL(blob);
@@ -94,8 +94,8 @@ export default function NFeClientePageContent() {
     }
   };
 
-  const handleViewDANFE = (danfeUrl: string) => {
-    window.open(danfeUrl, '_blank');
+  const handleViewDANFE = (nfeId: string) => {
+    window.open(`/api/nfe/${nfeId}/documento?tipo=danfe`, '_blank', 'noopener,noreferrer');
   };
 
   if (loading || carregando) {
@@ -194,7 +194,7 @@ export default function NFeClientePageContent() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => handleViewDANFE(nfe.danfe_url!)}
+                          onClick={() => handleViewDANFE(nfe.id)}
                           className="gap-2"
                         >
                           <Eye className="h-4 w-4" />

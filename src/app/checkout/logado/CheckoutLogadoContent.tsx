@@ -20,7 +20,6 @@ import {
 import Image from "next/image";
 import { PixPayment } from "@/components/checkout/PixPayment";
 import Swal from "sweetalert2";
-import { supabase } from "@/contexts/AuthContext";
 
 declare global {
   interface Window {
@@ -146,21 +145,8 @@ function CheckoutLogado() {
   // Verificar autenticação ao carregar
   useEffect(() => {
     const verificarAutenticacao = async () => {
-      const token = localStorage.getItem("cliente_token");
-
-      if (!token) {
-        console.log("🔄 Sem token, redirecionando para checkout");
-        router.push("/checkout");
-        return;
-      }
-
       try {
-        console.log("🔍 Verificando token...");
-        const response = await fetch("/api/clientes/auth/me", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const response = await fetch("/api/clientes/auth/me", { cache: "no-store" });
 
         const data = await response.json();
 
@@ -168,13 +154,11 @@ function CheckoutLogado() {
           console.log("✅ Cliente autenticado:", data.user.email);
           setCliente(data.user);
         } else {
-          console.log("❌ Token inválido, redirecionando para checkout");
-          localStorage.removeItem("cliente_token");
+          console.log("❌ Sessão inválida, redirecionando para checkout");
           router.push("/checkout");
         }
       } catch (error) {
         console.error("❌ Erro ao verificar autenticação:", error);
-        localStorage.removeItem("cliente_token");
         router.push("/checkout");
       } finally {
         setAuthLoading(false);
@@ -262,11 +246,8 @@ function CheckoutLogado() {
     // Se o pedido já está pago, NÃO permitir
     if (pedidoCriado && pedidoId) {
       // Verificar status do pedido
-      const { data: pedido } = await supabase
-        .from("pedidos")
-        .select("status, payment_method")
-        .eq("id", pedidoId)
-        .single();
+      const statusResponse = await fetch(`/api/pedidos/${pedidoId}/status`, { cache: "no-store" });
+      const pedido = statusResponse.ok ? await statusResponse.json() : null;
 
       if (pedido?.status === "pago") {
         await Swal.fire({
@@ -553,7 +534,6 @@ function CheckoutLogado() {
 
   // Função para logout
   const handleLogout = () => {
-    localStorage.removeItem("cliente_token");
     router.push("/checkout");
   };
 

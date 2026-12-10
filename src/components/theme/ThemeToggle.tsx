@@ -1,21 +1,40 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
-import { useTheme } from "@/contexts/ThemeContext";
+import { Monitor, Moon, Sun } from "lucide-react";
+import { useTheme, type ThemePreference } from "@/contexts/ThemeContext";
 
 export function ThemeToggle() {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
+
+  const options: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
+    { value: "light", label: "Claro", icon: Sun },
+    { value: "dark", label: "Escuro", icon: Moon },
+    { value: "system", label: "Sistema", icon: Monitor },
+  ];
 
   return (
-    <button
-      onClick={toggleTheme}
-      className="p-2 rounded-lg bg-card border border-border hover:bg-accent transition-colors"
+    <div
+      role="group"
+      aria-label="Tema de exibição"
+      className="inline-flex items-center rounded-lg border border-border bg-card p-1"
     >
-      {theme === 'dark' ? (
-        <Sun className="h-5 w-5 text-foreground" />
-      ) : (
-        <Moon className="h-5 w-5 text-foreground" />
-      )}
-    </button>
+      {options.map(({ value, label, icon: Icon }) => (
+        <button
+          key={value}
+          type="button"
+          aria-label={`Tema ${label.toLowerCase()}`}
+          aria-pressed={theme === value}
+          title={label}
+          onClick={() => setTheme(value)}
+          className={`rounded-md p-2 transition-colors ${
+            theme === value
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          }`}
+        >
+          <Icon className="h-4 w-4" />
+        </button>
+      ))}
+    </div>
   );
 }

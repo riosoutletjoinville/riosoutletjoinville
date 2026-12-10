@@ -1,12 +1,11 @@
 // app/api/notifications/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
-import { cookies } from 'next/headers'
+import { createSupabaseServerClient } from '@/lib/supabase-server'
 
 // GET: Listar notificações com filtros e paginação
 export async function GET(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies })
+    const supabase = await createSupabaseServerClient()
     const { searchParams } = new URL(request.url)
     
     // Verificar autenticação
@@ -65,7 +64,7 @@ export async function GET(request: NextRequest) {
 // POST: Criar nova notificação
 export async function POST(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies })
+    const supabase = await createSupabaseServerClient()
     const body = await request.json()
     
     const { tipo, titulo, mensagem, metadata, user_id } = body
@@ -119,7 +118,7 @@ export async function POST(request: NextRequest) {
 // PUT: Atualizar notificações (marcar como lida, etc)
 export async function PUT(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies })
+    const supabase = await createSupabaseServerClient()
     const body = await request.json()
     const { action, notificationIds, filters } = body
 
@@ -197,7 +196,7 @@ export async function PUT(request: NextRequest) {
 // DELETE: Excluir notificações
 export async function DELETE(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies })
+    const supabase = await createSupabaseServerClient()
     const { searchParams } = new URL(request.url)
     
     // Verificar autenticação
@@ -350,7 +349,7 @@ export async function DELETE(request: NextRequest) {
 // PATCH: Atualizar notificação específica
 export async function PATCH(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies })
+    const supabase = await createSupabaseServerClient()
     const { searchParams } = new URL(request.url)
     const body = await request.json()
     

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase, uploadImage, deleteImage } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { X, Upload, Trash2, Star, Palette } from "lucide-react";
 
 interface ProdutoImagem {
@@ -110,7 +110,20 @@ export default function ImagensModal({
           continue;
         }
 
-        const publicUrl = await uploadImage(file, produtoId);
+        const uploadData = new FormData();
+        uploadData.set("bucket", "produtos");
+        uploadData.set("productId", produtoId);
+        uploadData.set("file", file);
+
+        const uploadResponse = await fetch("/api/admin/storage", {
+          method: "POST",
+          body: uploadData,
+        });
+        const uploadResult = await uploadResponse.json();
+        if (!uploadResponse.ok) {
+          throw new Error(uploadResult.error || "Erro ao enviar imagem");
+        }
+        const publicUrl = uploadResult.publicUrl as string;
 
         const insertData = {
           produto_id: produtoId,
@@ -147,7 +160,19 @@ export default function ImagensModal({
 
     try {
       // Deleta do storage
-      await deleteImage(imageUrl);
+      const storagePrefix = "/storage/v1/object/public/produtos/";
+      const imagePath = new URL(imageUrl).pathname.split(storagePrefix)[1];
+      if (imagePath) {
+        const deleteResponse = await fetch("/api/admin/storage", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            bucket: "produtos",
+            path: decodeURIComponent(imagePath),
+          }),
+        });
+        if (!deleteResponse.ok) throw new Error("Erro ao excluir imagem");
+      }
 
       // Deleta do banco
       const { error } = await supabase

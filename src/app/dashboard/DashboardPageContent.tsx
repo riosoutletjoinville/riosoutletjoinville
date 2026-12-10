@@ -7,7 +7,6 @@ import { supabase } from "@/lib/supabase";
 import { Calendar, RefreshCw } from "lucide-react";
 
 // Components
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { FinancialSummary } from "@/components/dashboard/FinancialSummary";
 import { RecentActivities } from "@/components/dashboard/RecentActivities";
@@ -440,7 +439,6 @@ export default function DashboardPageContent() {
           </div>
           <div className="flex items-center space-x-3 mt-4 sm:mt-0">
             <NotificationBell />
-            <ThemeToggle />
             <button
               onClick={loadDashboardData}
               disabled={refreshing}

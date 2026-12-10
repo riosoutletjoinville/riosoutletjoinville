@@ -3,7 +3,7 @@
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useCallback } from "react";
-import { supabase, getAdminClient } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { 
   Plus, Edit, Trash2, ChevronLeft, ChevronRight, Search, 
   Upload, X, Image as ImageIcon 
@@ -27,7 +27,6 @@ export default function MarcasContent() {
     slug: "", // ADICIONADO
     logo_url: "", // ADICIONADO
   });
-  const adminClient = getAdminClient();
   // Estados para upload de imagem
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -101,23 +100,14 @@ export default function MarcasContent() {
       }
 
       // Criar nome único para o arquivo
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${slug}-${Date.now()}.${fileExt}`;
-      const filePath = `brands/${fileName}`;
-
-      // Fazer upload para o bucket 'images-marcas' (assumindo que já existe)
-      const { error: uploadError } = await adminClient.storage
-        .from('images-marcas')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      // Obter URL pública da imagem
-      const { data: { publicUrl } } = adminClient.storage
-        .from('images-marcas')
-        .getPublicUrl(filePath);
-
-      return publicUrl;
+      const formData = new FormData();
+      formData.set("bucket", "images-marcas");
+      formData.set("prefix", slug);
+      formData.set("file", file);
+      const response = await fetch("/api/admin/storage", { method: "POST", body: formData });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Erro no upload");
+      return result.publicUrl as string;
     } catch (error) {
       console.error('Erro no upload:', error);
       throw error;
@@ -130,15 +120,16 @@ export default function MarcasContent() {
   const deleteImage = async (imageUrl: string) => {
     try {
       // Extrair o path da URL
-      const urlParts = imageUrl.split('/');
-      const fileName = urlParts[urlParts.length - 1];
-      const filePath = `brands/${fileName}`;
+      const storagePrefix = "/storage/v1/object/public/images-marcas/";
+      const filePath = new URL(imageUrl).pathname.split(storagePrefix)[1];
+      if (!filePath) return;
 
-      const { error } = await adminClient.storage
-        .from('images-marcas')
-        .remove([filePath]);
-
-      if (error) throw error;
+      const response = await fetch("/api/admin/storage", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bucket: "images-marcas", path: decodeURIComponent(filePath) }),
+      });
+      if (!response.ok) throw new Error("Erro ao excluir imagem");
     } catch (error) {
       console.error('Erro ao deletar imagem:', error);
     }

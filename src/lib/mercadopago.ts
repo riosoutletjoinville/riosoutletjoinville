@@ -6,7 +6,7 @@ import {
   PaymentResponseMP,
   PreferenceResponseMP,
 } from "@/types/mercadopago";
-import { randomUUID } from "crypto";
+import { randomUUID } from "node:crypto";
 
 export interface CreatePaymentRequest {
   transaction_amount: number;

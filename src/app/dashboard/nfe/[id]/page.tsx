@@ -427,7 +427,7 @@ export default function NFeDetalhePage() {
 
             {nfe.danfe_url && (
               <Button className="w-full" variant="outline" asChild>
-                <Link href={nfe.danfe_url} target="_blank">
+                <Link href={`/api/nfe/${nfe.id}/documento?tipo=danfe`} target="_blank" rel="noopener noreferrer">
                   <FileText className="w-4 h-4 mr-2" />
                   Visualizar DANFE
                 </Link>

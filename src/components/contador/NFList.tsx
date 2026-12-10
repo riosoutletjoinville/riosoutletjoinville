@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Download, Eye, FileText, Search, ChevronLeft, ChevronRight, FileSpreadsheet, File as FilePdf, X, Calendar } from "lucide-react";
-import * as XLSX from 'xlsx';
+import * as XLSX from '@e965/xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -441,7 +441,7 @@ const exportToPDF = async (startDate: Date, endDate: Date) => {
 
   const viewDANFE = (nota: any) => {
     if (nota.danfe_url) {
-      window.open(nota.danfe_url, '_blank');
+      window.open(`/api/nfe/${nota.id}/documento?tipo=danfe`, '_blank', 'noopener,noreferrer');
     }
   };
 

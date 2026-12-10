@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { getBrasiliaISOString } from "@/lib/dateUtils";
+import { getStaffActor } from "@/lib/admin-access";
 
 export const dynamic = "force-dynamic";
 
@@ -44,18 +45,13 @@ export async function POST(request: Request) {
   console.log("========================================");
 
   try {
-    const supabase = await createSupabaseServerClient();
-
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-
-    if (userError || !user) {
-      console.error("❌ Erro de autenticação:", userError);
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+    const actor = await getStaffActor(["admin", "usuario", "vendedor", "contador"]);
+    if (!actor.user) {
+      return NextResponse.json({ error: "Não autorizado" }, { status: actor.status });
     }
 
+    const supabase = await createSupabaseServerClient();
+    const user = actor.user;
     console.log("✅ Usuário autenticado:", user.id);
 
     const body = await request.json();

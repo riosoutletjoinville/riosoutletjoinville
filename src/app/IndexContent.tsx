@@ -448,24 +448,6 @@ function HomeContent() {
     }
   }, []);
 
-  // Efeito para carregar produtos quando a página muda
-  useEffect(() => {
-    async function carregarDados() {
-      const currentPage = parseInt(pageParam || "1");
-      const [produtosData, bannersData] = await Promise.all([
-        getProdutos(currentPage, 12),
-        getBanners(),
-      ]);
-
-      setProdutos(produtosData.produtos);
-      setTotalCount(produtosData.totalCount);
-      setBanners(bannersData);
-      setLoading(false);
-    }
-
-    carregarDados();
-  }, [pageParam]);
-
   const handleComprar = (produto: Produto) => {
     trackAddToCart(
       {

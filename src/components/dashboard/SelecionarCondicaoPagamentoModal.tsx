@@ -400,8 +400,8 @@ export default function SelecionarCondicaoPagamentoModal({
         {parcelas.length > 0 && (
           <div className="mb-6">
             <h3 className="text-lg font-medium mb-3">Preview das Parcelas</h3>
-            <div className="border rounded-lg overflow-hidden">
-              <table className="w-full">
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full min-w-[28rem]">
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-4 py-2 text-left">Parcela</th>

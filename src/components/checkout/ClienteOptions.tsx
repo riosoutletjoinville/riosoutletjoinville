@@ -163,7 +163,7 @@ export default function ClienteOptions({
     const resultado = await response.json();
 
     if (resultado.success) {
-      localStorage.setItem("cliente_token", resultado.token);
+      localStorage.removeItem("cliente_token");
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem("checkout_tipo_selecionado");
       router.push("/checkout/logado");

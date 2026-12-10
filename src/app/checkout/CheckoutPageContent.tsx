@@ -48,11 +48,13 @@ function CheckoutContent() {
   const { frete, totalComFrete, valorFrete, limparCarrinho } = useCarrinho();
 
   useEffect(() => {
-    const token = localStorage.getItem("cliente_token");
-    if (token) {
-      console.log("🔄 Cliente já logado, redirecionando para checkout/logado");
-      router.push("/checkout/logado");
-    }
+    fetch("/api/clientes/auth/me", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json();
+        if (data.success && data.user) router.push("/checkout/logado");
+      })
+      .catch((error) => console.error("Erro ao verificar sessão:", error));
   }, [router]);
 
   useEffect(() => {

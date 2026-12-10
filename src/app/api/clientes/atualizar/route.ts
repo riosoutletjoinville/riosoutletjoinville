@@ -1,46 +1,66 @@
-// src/app/api/clientes/atualizar/route.ts
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
-import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
+import { clienteAuthService } from "@/lib/cliente-auth";
+import { getAdminClient } from "@/lib/supabase-admin";
 
-export async function PUT(request: Request) {
+const editableFields = new Set([
+  "nome",
+  "sobrenome",
+  "telefone",
+  "cpf",
+  "razao_social",
+  "nome_fantasia",
+  "cnpj",
+  "inscricao_estadual",
+  "inscricao_municipal",
+  "endereco",
+  "numero",
+  "complemento",
+  "bairro",
+  "cidade",
+  "estado",
+  "cep",
+  "tipo_cliente",
+]);
+
+export async function PUT(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies });
+    const token = request.cookies.get("cliente_token")?.value;
+    if (!token) {
+      return NextResponse.json({ error: "Sessão inválida" }, { status: 401 });
+    }
+
+    const { cliente } = await clienteAuthService.verificarSessao(token);
+    if (!cliente || !cliente.ativo || !cliente.ativo_login) {
+      return NextResponse.json({ error: "Sessão inválida" }, { status: 401 });
+    }
+
     const body = await request.json();
-    const { clienteId, ...dadosAtualizados } = body;
-
-    if (!clienteId) {
-      return NextResponse.json({ error: 'ID do cliente não fornecido' }, { status: 400 });
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Dados inválidos" }, { status: 400 });
     }
 
-    // Verificar se o cliente está autenticado via sessão
-    const { data: session, error: sessionError } = await supabase
-      .from('cliente_sessoes')
-      .select('*')
-      .eq('cliente_id', clienteId)
-      .gt('expira_em', new Date().toISOString())
+    const changes = Object.fromEntries(
+      Object.entries(body).filter(([key, value]) =>
+        editableFields.has(key) && typeof value === "string"
+      ),
+    );
+
+    if (Object.keys(changes).length === 0 || Object.keys(changes).length !== Object.keys(body).length) {
+      return NextResponse.json({ error: "Campos de perfil inválidos" }, { status: 400 });
+    }
+
+    const { data: updated, error } = await getAdminClient()
+      .from("clientes")
+      .update({ ...changes, updated_at: new Date().toISOString() })
+      .eq("id", cliente.id)
+      .select("id, nome, sobrenome, email, telefone, cpf, razao_social, nome_fantasia, cnpj, inscricao_estadual, inscricao_municipal, endereco, numero, complemento, bairro, cidade, estado, cep, tipo_cliente, ativo, ativo_login")
       .single();
 
-    if (sessionError || !session) {
-      return NextResponse.json({ error: 'Sessão inválida' }, { status: 401 });
-    }
+    if (error) throw error;
 
-    // Atualizar dados do cliente
-    const { data: cliente, error: updateError } = await supabase
-      .from('clientes')
-      .update(dadosAtualizados)
-      .eq('id', clienteId)
-      .select()
-      .single();
-
-    if (updateError) {
-      console.error('Erro ao atualizar cliente:', updateError);
-      return NextResponse.json({ error: 'Erro ao atualizar dados' }, { status: 500 });
-    }
-
-    return NextResponse.json({ cliente });
+    return NextResponse.json({ cliente: updated });
   } catch (error) {
-    console.error('Erro na API:', error);
-    return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 });
+    console.error("Erro ao atualizar perfil do cliente:", error);
+    return NextResponse.json({ error: "Não foi possível atualizar o perfil" }, { status: 500 });
   }
 }

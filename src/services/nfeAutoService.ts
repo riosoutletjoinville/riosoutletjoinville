@@ -1,6 +1,9 @@
 // src/services/nfeAutoService.ts
-import { supabase } from "@/lib/supabase";
+import "server-only";
+import { getAdminClient } from "@/lib/supabase-admin";
 //import { NFeEmissor } from "@/lib/nfe/emissor";
+
+const supabase = getAdminClient();
 
 export class NFeAutoService {
   private static interval: NodeJS.Timeout;

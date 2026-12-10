@@ -1,19 +1,22 @@
 // src/app/api/certificados/verificar/route.ts
-import { createSupabaseServerClient } from '@/lib/supabase-server';
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { getStaffActor } from "@/lib/admin-access";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 export async function GET(request: Request) {
   try {
+    const actor = await getStaffActor(["admin", "usuario", "vendedor", "contador"]);
+    if (!actor.user) {
+      return NextResponse.json({ error: "Não autorizado" }, { status: actor.status });
+    }
+
     const { searchParams } = new URL(request.url);
     const ativo = searchParams.get('ativo');
     const validade = searchParams.get('validade');
 
-    // Usar o cliente server-side que você já tem (já lida com await cookies())
-    const supabase = await createSupabaseServerClient();
-
-    let query = supabase
+    let query = getAdminClient()
       .from('certificados_a3')
-      .select('*');
+      .select('id');
 
     if (ativo !== null) {
       query = query.eq('ativo', ativo === 'true');
@@ -26,15 +29,11 @@ export async function GET(request: Request) {
     const { data, error } = await query;
 
     if (error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 500 }
-      );
+      throw error;
     }
 
     return NextResponse.json({ 
-      certificados: data,
-      certificadoValido: data && data.length > 0 
+      certificadoValido: data?.length > 0,
     });
 
   } catch (error) {

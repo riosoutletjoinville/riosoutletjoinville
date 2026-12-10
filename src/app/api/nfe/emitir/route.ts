@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { FocusNFeClient } from "@/lib/nfe/focus-client";
+import { getStaffActor } from "@/lib/admin-access";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 function getDataEmissaoBrasilia(): string {
   const agora = new Date();
@@ -44,6 +46,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
     }
 
+    const actor = await getStaffActor(["admin", "contador"]);
+    if (!actor.user) {
+      return NextResponse.json({ error: "Não autorizado" }, { status: actor.status });
+    }
+
+    const adminClient = getAdminClient();
     const body = await request.json();
     const { pedido_id, automatica = false } = body;
 
@@ -679,7 +687,7 @@ export async function POST(request: NextRequest) {
           const fileName = `${chaveLimpa}.xml`;
           const filePath = `${new Date().getFullYear()}/${numeroNFe.toString().padStart(9, "0")}-${configFiscal.serie_nfe}/${fileName}`;
 
-          const { error: uploadError } = await supabase.storage
+          const { error: uploadError } = await adminClient.storage
             .from("nfe-xml")
             .upload(filePath, xmlContent, {
               contentType: "application/xml",
@@ -730,7 +738,7 @@ export async function POST(request: NextRequest) {
           const fileName = `${chaveLimpa}.pdf`;
           const filePath = `${new Date().getFullYear()}/${numeroNFe.toString().padStart(9, "0")}-${configFiscal.serie_nfe}/${fileName}`;
 
-          const { error: uploadError } = await supabase.storage
+          const { error: uploadError } = await adminClient.storage
             .from("nfe-danfe")
             .upload(filePath, danfeBuffer, {
               contentType: "application/pdf",
@@ -738,14 +746,14 @@ export async function POST(request: NextRequest) {
             });
 
           if (!uploadError) {
-            const {
-              data: { publicUrl },
-            } = supabase.storage.from("nfe-danfe").getPublicUrl(filePath);
-            await supabase
+            await adminClient
               .from("notas_fiscais")
-              .update({ danfe_url: publicUrl })
+              .update({
+                caminho_danfe: filePath,
+                danfe_url: `/api/nfe/${notaFiscal.id}/documento?tipo=danfe`,
+              })
               .eq("id", notaFiscal.id);
-            console.log("✅ DANFE salvo no bucket:", publicUrl);
+            console.log("✅ DANFE salvo no bucket");
           } else {
             console.error("❌ Erro no upload do DANFE:", uploadError);
           }

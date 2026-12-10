@@ -23,9 +23,11 @@ export default function MobileMenu() {
   return (
     <>
       <button 
-        className="md:hidden p-2 rounded-md hover:bg-gray-100 mr-2 z-60"
+        type="button"
+        aria-label={isOpen ? "Fechar menu" : "Abrir menu"}
+        aria-expanded={isOpen}
+        className="z-[60] mr-2 rounded-md p-2 hover:bg-gray-100 md:hidden"
         onClick={() => setIsOpen(!isOpen)}
-        aria-label="Abrir menu"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -46,18 +48,19 @@ export default function MobileMenu() {
       {/* Menu Mobile */}
       {isOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
-          {/* Overlay de fundo */}
-          <div 
-            className="absolute inset-0 bg-black bg-opacity-50"
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            className="absolute inset-0 bg-black/50"
             onClick={() => setIsOpen(false)}
           />
           
-          {/* Painel do menu */}
-          <div className="absolute top-0 left-0 w-3/4 h-full bg-white shadow-lg z-50 animate-slideIn overflow-y-auto">
-            <div className="p-4 border-b border-gray-200 flex justify-between items-center">
+          <div className="absolute inset-y-0 left-0 z-50 h-dvh w-[85vw] max-w-sm animate-slideIn overflow-y-auto bg-card text-card-foreground shadow-lg">
+            <div className="flex items-center justify-between border-b border-border p-4">
               <span className="font-bold text-lg">Menu</span>
               <button 
-                className="p-2 rounded-md hover:bg-gray-100"
+                type="button"
+                className="rounded-md p-2 hover:bg-accent"
                 onClick={() => setIsOpen(false)}
                 aria-label="Fechar menu"
               >

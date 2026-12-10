@@ -1,6 +1,6 @@
 // src/app/api/nfe/webhook/route.ts (webhook principal)
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminClient } from "@/lib/supabase";
+import { getAdminClient } from "@/lib/supabase-admin";
 import { NFeStorageService } from "@/lib/nfe/storage-service";
 
 export async function POST(request: NextRequest) {
@@ -124,7 +124,6 @@ export async function POST(request: NextRequest) {
       try {
         const storageService = new NFeStorageService();
 
-        // Usar URL completa
         const xmlUrl = getFocusFileUrl(caminho_xml_nota_fiscal);
         const xmlResponse = await fetch(xmlUrl, {
           headers: {
@@ -133,7 +132,9 @@ export async function POST(request: NextRequest) {
                 .toString("base64")
             }`,
           },
+          signal: AbortSignal.timeout(15000),
         });
+        if (!xmlResponse.ok) throw new Error(`Focus XML respondeu ${xmlResponse.status}`);
 
         const xmlContent = await xmlResponse.text();
 
@@ -155,17 +156,28 @@ export async function POST(request: NextRequest) {
       try {
         const storageService = new NFeStorageService();
 
-        const danfeResponse = await fetch(caminho_danfe);
+        const danfeUrl = getFocusFileUrl(caminho_danfe);
+        const danfeResponse = await fetch(danfeUrl, {
+          headers: {
+            "Authorization": `Basic ${
+              Buffer.from(`${process.env.FOCUS_NFE_HOMOLOGACAO_TOKEN}:`)
+                .toString("base64")
+            }`,
+          },
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!danfeResponse.ok) throw new Error(`Focus DANFE respondeu ${danfeResponse.status}`);
         const danfeBuffer = Buffer.from(await danfeResponse.arrayBuffer());
 
-        const { url } = await storageService.salvarDANFE(
+        const { path } = await storageService.salvarDANFE(
           chaveLimpa,
           danfeBuffer,
           parseInt(numero) || nfe.numero,
           parseInt(serie) || nfe.serie,
         );
 
-        updates.danfe_url = url;
+        updates.caminho_danfe = path;
+        updates.danfe_url = `/api/nfe/${nfe.id}/documento?tipo=danfe`;
       } catch (danfeError) {
         console.error("Erro ao salvar DANFE:", danfeError);
       }
@@ -217,13 +229,28 @@ export async function POST(request: NextRequest) {
 }
 
 function getFocusFileUrl(caminho: string): string {
-  if (!caminho) return "";
-  if (caminho.startsWith("http")) return caminho;
-
-  const baseUrl = process.env.FOCUS_NFE_HOMOLOGACAO_URL ||
+  const configuredBases = [
+    process.env.FOCUS_NFE_URL,
+    process.env.FOCUS_NFE_HOMOLOGACAO_URL,
+    "https://api.focusnfe.com.br",
+    "https://homologacao.focusnfe.com.br",
+  ].filter((value): value is string => Boolean(value));
+  const allowedOrigins = new Set(configuredBases.map((base) => new URL(base).origin));
+  const baseUrl = process.env.FOCUS_NFE_URL ||
+    process.env.FOCUS_NFE_HOMOLOGACAO_URL ||
     "https://homologacao.focusnfe.com.br";
-  const path = caminho.startsWith("/") ? caminho : `/${caminho}`;
-  return `${baseUrl}${path}`;
+
+  let url: URL;
+  try {
+    url = new URL(caminho, baseUrl);
+  } catch {
+    throw new Error("URL de documento fiscal inválida");
+  }
+
+  if (url.protocol !== "https:" || !allowedOrigins.has(url.origin) || url.username || url.password) {
+    throw new Error("Origem de documento fiscal não permitida");
+  }
+  return url.toString();
 }
 
 function mapearStatusFocus(status: string, statusSefaz: string): string {

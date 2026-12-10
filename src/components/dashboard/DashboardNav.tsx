@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react";
 import {
   Home,
@@ -203,7 +204,7 @@ export default function DashboardNav() {
   // Placeholder enquanto carrega
   if (!isReady || authLoading) {
     return (
-      <div className="fixed lg:relative w-64 bg-gray-800 dark:bg-gray-900 min-h-screen p-4">
+      <div className="fixed inset-y-0 left-0 z-40 h-dvh w-64 bg-gray-800 p-4 lg:relative lg:translate-x-0">
         <div className="animate-pulse space-y-4">
           <div className="h-[60px] bg-gray-700 rounded"></div>
           <div className="space-y-2">
@@ -219,6 +220,10 @@ export default function DashboardNav() {
   return (
     <>
       <button
+        type="button"
+        aria-label={isCollapsed ? "Abrir menu" : "Fechar menu"}
+        aria-controls="dashboard-sidebar"
+        aria-expanded={!isCollapsed}
         className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-gray-800 dark:bg-gray-900 text-white rounded-md shadow-lg"
         onClick={() => setIsCollapsed(!isCollapsed)}
       >
@@ -226,16 +231,20 @@ export default function DashboardNav() {
       </button>
 
       {!isCollapsed && isMobile && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 z-30" onClick={closeMenu} />
+        <button
+          type="button"
+          aria-label="Fechar menu"
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+          onClick={closeMenu}
+        />
       )}
 
       <nav
         ref={navRef}
+        id="dashboard-sidebar"
         className={cn(
-          "bg-gray-800 dark:bg-gray-900 text-white min-h-screen p-4 transition-all duration-300 fixed lg:relative z-40 flex flex-col justify-between overflow-y-auto",
-          "w-64",
-          isCollapsed && isMobile ? "-translate-x-full" : "translate-x-0",
-          !isMobile && "translate-x-0"
+          "fixed inset-y-0 left-0 z-40 flex h-dvh w-64 shrink-0 flex-col justify-between overflow-y-auto bg-gray-800 p-4 text-white transition-transform duration-300 lg:relative lg:translate-x-0",
+          isCollapsed ? "-translate-x-full" : "translate-x-0"
         )}
       >
         <div>
@@ -285,6 +294,9 @@ export default function DashboardNav() {
         </div>
 
         <div className="border-t border-gray-700 pt-4 mt-6">
+          <div className="mb-4 flex justify-center">
+            <ThemeToggle />
+          </div>
           <div className="flex items-center space-x-2 mb-3 px-2">
             <User size={16} className="text-gray-400 flex-shrink-0" />
             <div className="text-sm text-gray-400 truncate flex-1" title={perfil?.email || perfil?.nome || ""}>

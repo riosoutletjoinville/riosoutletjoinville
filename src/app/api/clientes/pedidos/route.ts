@@ -1,58 +1,40 @@
-//src/app/api/clientes/pedidos/route.ts
-import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase'; 
-import { Pedido } from '@/types';
-export const dynamic = 'force-dynamic';
+import { NextRequest, NextResponse } from "next/server";
+import { clienteAuthService } from "@/lib/cliente-auth";
+import { getAdminClient } from "@/lib/supabase-admin";
 
-interface PedidoFormatado {
-  id: string;
-  numero: string;
-  total: number;
-  status: string;
-  data_pedido: string;
-}
+export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    const clienteId = searchParams.get('cliente_id');
-
-    if (!clienteId) {
-      return NextResponse.json(
-        { error: 'ID do cliente é obrigatório' },
-        { status: 400 }
-      );
+    const token = request.cookies.get("cliente_token")?.value;
+    if (!token) {
+      return NextResponse.json({ error: "Autenticação necessária" }, { status: 401 });
     }
 
-    const { data: pedidos, error } = await supabase
-      .from('pedidos')
-      .select('*')
-      .eq('cliente_id', clienteId)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('Erro ao buscar pedidos:', error);
-      return NextResponse.json(
-        { error: 'Erro ao buscar pedidos' },
-        { status: 500 }
-      );
+    const { cliente } = await clienteAuthService.verificarSessao(token);
+    if (!cliente || !cliente.ativo || !cliente.ativo_login) {
+      return NextResponse.json({ error: "Sessão inválida" }, { status: 401 });
     }
 
-    // Formatar dados para o frontend
-    const pedidosFormatados: PedidoFormatado[] = (pedidos || []).map(pedido => ({
-      id: pedido.id,
-      numero: `#${pedido.id.slice(-8).toUpperCase()}`,
-      total: pedido.total,
-      status: pedido.status,
-      data_pedido: pedido.data_pedido
-    }));
+    const { data: pedidos, error } = await getAdminClient()
+      .from("pedidos")
+      .select("id, total, status, data_pedido")
+      .eq("cliente_id", cliente.id)
+      .order("created_at", { ascending: false });
 
-    return NextResponse.json({ pedidos: pedidosFormatados });
+    if (error) throw error;
+
+    return NextResponse.json({
+      pedidos: (pedidos || []).map((pedido) => ({
+        id: pedido.id,
+        numero: `#${pedido.id.slice(-8).toUpperCase()}`,
+        total: pedido.total,
+        status: pedido.status,
+        data_pedido: pedido.data_pedido,
+      })),
+    });
   } catch (error) {
-    console.error('Erro interno:', error);
-    return NextResponse.json(
-      { error: 'Erro interno do servidor' },
-      { status: 500 }
-    );
+    console.error("Erro ao buscar pedidos do cliente:", error);
+    return NextResponse.json({ error: "Não foi possível buscar pedidos" }, { status: 500 });
   }
 }

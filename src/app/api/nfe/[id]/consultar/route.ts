@@ -3,12 +3,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { XMLHttpRequest } from 'xmlhttprequest';
+import { getStaffActor } from "@/lib/admin-access";
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const actor = await getStaffActor(["admin", "usuario", "vendedor", "contador"]);
+    if (!actor.user) {
+      return NextResponse.json({ error: "Não autorizado" }, { status: actor.status });
+    }
+
     const { id } = await params;
     const cookieStore = await cookies();
     
@@ -23,11 +29,6 @@ export async function GET(
         },
       }
     );
-
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
-    }
 
     // 🔴 ALTERAÇÃO AQUI: Buscar a NF-e incluindo ref_focus
     const { data: nfe, error: nfeError } = await supabase

@@ -29,6 +29,24 @@ export default function RootLayout({
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" href="/favicon.ico" />
+        <Script
+          id="theme-preference"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `
+            try {
+              const savedTheme = localStorage.getItem("theme");
+              const useDarkTheme =
+                savedTheme === "dark" ||
+                (savedTheme !== "light" &&
+                  window.matchMedia("(prefers-color-scheme: dark)").matches);
+              document.documentElement.classList.toggle("dark", useDarkTheme);
+            } catch (error) {
+              console.error("Não foi possível aplicar o tema salvo:", error);
+            }
+            `,
+          }}
+        />
       </head>
       <body>
         <PixelProvider>

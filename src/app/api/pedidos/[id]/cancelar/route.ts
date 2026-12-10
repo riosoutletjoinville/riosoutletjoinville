@@ -1,7 +1,7 @@
 // app/api/pedidos/[id]/cancelar/route.ts
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
-import { getBrasiliaISOString } from "@/lib/dateUtils";
+import { getStaffActor } from "@/lib/admin-access";
 
 export const dynamic = "force-dynamic";
 
@@ -17,20 +17,15 @@ export async function POST(
   console.log("========================================");
 
   try {
+    const actor = await getStaffActor(["admin", "usuario", "vendedor", "contador"]);
+    if (!actor.user) {
+      return NextResponse.json({ error: "Não autorizado" }, { status: actor.status });
+    }
+
     const supabase = await createSupabaseServerClient();
 
     // 1. Autenticação
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-
-    if (userError || !user) {
-      console.error("❌ Erro de autenticação:", userError);
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
-    }
-
-    console.log("✅ Usuário autenticado:", user.id);
+    const user = actor.user;
 
     // 2. Buscar dados do pedido
     const { data: pedido, error: pedidoError } = await supabase

@@ -35,19 +35,10 @@ export async function POST(request: NextRequest) {
     try {
         const { cep, subtotal, produtos } = await request.json();
 
-        console.log("📍 Recebida requisição de frete:");
-        console.log("📍 CEP:", cep);
-        console.log("📍 Subtotal:", subtotal);
-        console.log("📍 Produtos:", produtos);
-
-        // VERIFICAÇÃO DO TOKEN
         const MELHOR_ENVIO_ACESS_TOKEN = process.env.MELHOR_ENVIO_ACESS_TOKEN;
 
-        console.log("🔑 Token existe:", !!MELHOR_ENVIO_ACESS_TOKEN);
-        console.log("🔑 Token length:", MELHOR_ENVIO_ACESS_TOKEN?.length);
-
         if (!MELHOR_ENVIO_ACESS_TOKEN) {
-            console.log("❌ TOKEN NÃO - CONFIGURADO");
+            console.error("Token do Melhor Envio não configurado");
             return NextResponse.json(
                 {
                     success: false,
@@ -64,7 +55,6 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        console.log("✅ Token válido, fazendo requisição...");
         const MELHOR_ENVIO_URL = process.env.MELHOR_ENVIO_URL ||
             "https://sandbox.melhorenvio.com.br";
         // SANDBOX PARA TESTES
@@ -82,14 +72,6 @@ export async function POST(request: NextRequest) {
                                 acc + (p.quantidade || 1),
                             0,
                         ) || 1));
-
-                console.log(`📦 Produto ${index + 1}:`, {
-                    quantidade,
-                    pesoUnitario,
-                    pesoTotal: pesoUnitario * quantidade,
-                    precoUnitario,
-                    valorSeguro: precoUnitario * quantidade,
-                });
 
                 return {
                     id: prod.id || `prod-${index}`,
@@ -123,12 +105,6 @@ export async function POST(request: NextRequest) {
             0,
         );
 
-        console.log("📊 Resumo dos produtos:", {
-            totalProdutos: produtosApi.length,
-            insuranceTotal,
-            produtosDetalhados: produtosApi,
-        });
-
         const requestBody = {
             from: {
                 postal_code: "89209430", // CEP de origem (Joinville)
@@ -146,25 +122,6 @@ export async function POST(request: NextRequest) {
             },
             services: "1,2,3,4", // Códigos dos serviços
         };
-        // No route.ts de calcular frete - ANTES do fetch
-        console.log("🔍 DEBUG DETALHADO:");
-        console.log("🌐 URL COMPLETA:", apiUrl);
-        console.log(
-            "🔑 Token (primeiros 10):",
-            MELHOR_ENVIO_ACESS_TOKEN?.substring(0, 10) + "...",
-        );
-        console.log("🔑 Token length:", MELHOR_ENVIO_ACESS_TOKEN?.length);
-        console.log("📋 Headers enviados:", {
-            "Authorization": `Bearer ${
-                MELHOR_ENVIO_ACESS_TOKEN?.substring(0, 10)
-            }...`,
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-            "User-Agent":
-                "Rios Outlet Joinville (diego.sobieranski@hotmail.com)",
-        });
-        console.log("📦 Request body:", JSON.stringify(requestBody, null, 2));
-
         const response = await fetch(apiUrl, {
             method: "POST",
             headers: {
@@ -177,13 +134,7 @@ export async function POST(request: NextRequest) {
             body: JSON.stringify(requestBody),
         });
 
-        console.log("📦 Status:", response.status);
-        console.log("📦 Headers:", Object.fromEntries(response.headers));
-
         if (!response.ok) {
-            const errorDetails = await response.text();
-            console.log("❌ Erro da API:", errorDetails);
-
             if (response.status === 401) {
                 return NextResponse.json(
                     {
@@ -195,13 +146,10 @@ export async function POST(request: NextRequest) {
                 );
             }
 
-            throw new Error(
-                `API retornou erro: ${response.status} - ${errorDetails}`,
-            );
+            throw new Error(`API do Melhor Envio respondeu ${response.status}`);
         }
 
         const data: ServicoMelhorEnvio[] = await response.json();
-        console.log("✅ Resposta da API:", JSON.stringify(data, null, 2));
 
         // Processar resposta
         const opcoes: OpcaoFrete[] = data.map((servico: ServicoMelhorEnvio) => {

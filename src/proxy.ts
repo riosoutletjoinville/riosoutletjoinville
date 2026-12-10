@@ -1,9 +1,9 @@
-// src/middleware.ts
+// src/proxy.ts
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
   
   // Ignorar recursos estáticos e RSC (otimizado)
@@ -29,51 +29,57 @@ export async function middleware(req: NextRequest) {
   }
   
   // Criar cliente Supabase apenas quando necessário
-  const response = NextResponse.next()
+  let response = NextResponse.next({ request: req })
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get(name: string) {
-          return req.cookies.get(name)?.value
+        getAll() {
+          return req.cookies.getAll()
         },
-        set(name, value, options) {
-          // Otimizar: só definir cookie se realmente necessário
-          if (value && value.length > 0) {
-            response.cookies.set({ name, value, ...options })
-          }
-        },
-        remove(name, options) {
-          response.cookies.set({ name, value: '', ...options })
+        setAll(cookiesToSet, headers) {
+          cookiesToSet.forEach(({ name, value }) => req.cookies.set(name, value))
+          response = NextResponse.next({ request: req })
+          cookiesToSet.forEach(({ name, value, options }) => {
+            response.cookies.set(name, value, options)
+          })
+          Object.entries(headers).forEach(([name, value]) => {
+            response.headers.set(name, value)
+          })
         },
       },
     }
   )
   
   try {
-    // Verificar sessão
-    const { data: { session } } = await supabase.auth.getSession()
-    const isAuthenticated = !!session
-    
-    // 1. Se está autenticado e tenta acessar login, redireciona para dashboard
-    if (isAuthenticated && isLoginRoute) {
-      const url = new URL('/dashboard', req.url)
-      return NextResponse.redirect(url)
+    const { data: { claims }, error } = await supabase.auth.getClaims()
+    const isAuthenticated = !error && !!claims?.sub
+
+    const redirectWithSession = (pathname: string) => {
+      const redirectResponse = NextResponse.redirect(new URL(pathname, req.url))
+      response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie))
+      for (const header of ["cache-control", "expires", "pragma"]) {
+        const value = response.headers.get(header)
+        if (value) redirectResponse.headers.set(header, value)
+      }
+      return redirectResponse
     }
     
-    // 2. Se NÃO está autenticado e tenta acessar dashboard, redireciona para login
+    if (isAuthenticated && isLoginRoute) {
+      return redirectWithSession("/dashboard")
+    }
+    
     if (!isAuthenticated && isDashboardRoute) {
-      const url = new URL('/login', req.url)
-      return NextResponse.redirect(url)
+      return redirectWithSession("/login")
     }
     
   } catch (error) {
     console.error('Erro ao verificar sessão:', error)
-    // Em caso de erro, redirecionar para login em rotas protegidas
     if (isDashboardRoute) {
-      const url = new URL('/login', req.url)
-      return NextResponse.redirect(url)
+      const redirectResponse = NextResponse.redirect(new URL("/login", req.url))
+      response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie))
+      return redirectResponse
     }
   }
   

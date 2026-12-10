@@ -192,9 +192,9 @@ export default function DebugMLContent() {
           {Object.keys(params).length === 0 ? (
             <p>Nenhum parâmetro encontrado na URL</p>
           ) : (
-            <div className="bg-blue-100 p-4 rounded">
+            <div className="overflow-x-auto rounded bg-blue-100 p-4">
               <h3 className="font-semibold mb-2">Parâmetros de Query:</h3>
-              <table className="w-full text-sm">
+              <table className="w-full min-w-[28rem] text-sm">
                 <thead>
                   <tr className="border-b">
                     <th className="text-left py-2">Parâmetro</th>

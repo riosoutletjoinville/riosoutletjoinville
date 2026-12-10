@@ -919,13 +919,13 @@ const handleMarcarComoPago = async (parcela: Parcela) => {
 
       {/* Lista de Clientes */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
-        <div className="flex justify-between items-center p-4 border-b">
+        <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-sm text-gray-600">
             Mostrando {indicePrimeiroCliente + 1}-
             {Math.min(indiceUltimoCliente, clientesFiltrados.length)} de{" "}
             {clientesFiltrados.length} clientes
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="text-sm text-gray-600">
               Clientes por página:
             </label>
@@ -944,7 +944,8 @@ const handleMarcarComoPago = async (parcela: Parcela) => {
             </select>
           </div>
         </div>
-        <table className="w-full">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[44rem]">
           <thead className="bg-gray-50">
             <tr>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
@@ -1003,14 +1004,15 @@ const handleMarcarComoPago = async (parcela: Parcela) => {
             ))}
           </tbody>
         </table>
+        </div>
 
         {/* Controles de paginação */}
         {clientesFiltrados.length > 0 && (
-          <div className="flex justify-between items-center p-4 border-t">
+          <div className="flex flex-col gap-3 border-t p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm text-gray-600">
               Página {paginaAtual} de {totalPaginas}
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 onClick={irParaPaginaAnterior}
                 disabled={paginaAtual === 1}

@@ -1,5 +1,5 @@
 // lib/notifications.ts - Serviço de notificações refatorado
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
+import { supabase as supabaseClient } from '@/lib/supabase'
 
 export interface CreateNotificationParams {
   tipo: 'pedido' | 'estoque' | 'cliente' | 'financeiro' | 'mercadolivre' | 'sistema'
@@ -10,7 +10,7 @@ export interface CreateNotificationParams {
 }
 
 class NotificationService {
-  private supabase = createClientComponentClient()
+  private supabase = supabaseClient
 
   // Criar notificação genérica
   async create(params: CreateNotificationParams): Promise<boolean> {

@@ -1,7 +1,8 @@
 // src/app/api/clientes/pedidos/[id]/route.ts
 
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { clienteAuthService } from "@/lib/cliente-auth";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 // CORREÇÃO: params é uma Promise
 export async function GET(
@@ -11,11 +12,6 @@ export async function GET(
   try {
     // Aguardar o params
     const { id: pedidoId } = await params;
-    const { searchParams } = new URL(request.url);
-    const clienteId = searchParams.get("cliente_id");
-
-    console.log("🔍 Buscando pedido:", { pedidoId, clienteId });
-
     if (!pedidoId) {
       return NextResponse.json(
         { error: "ID do pedido é obrigatório" },
@@ -23,15 +19,16 @@ export async function GET(
       );
     }
 
-    if (!clienteId) {
-      return NextResponse.json(
-        { error: "ID do cliente é obrigatório" },
-        { status: 400 }
-      );
+    const token = request.cookies.get("cliente_token")?.value;
+    if (!token) return NextResponse.json({ error: "Autenticação necessária" }, { status: 401 });
+    const { cliente } = await clienteAuthService.verificarSessao(token);
+    if (!cliente || !cliente.ativo || !cliente.ativo_login) {
+      return NextResponse.json({ error: "Sessão inválida" }, { status: 401 });
     }
 
     // Buscar pedido com verificação de propriedade
-    const { data: pedido, error: pedidoError } = await supabase
+    const adminClient = getAdminClient();
+    const { data: pedido, error: pedidoError } = await adminClient
       .from("pedidos")
       .select(`
         id,
@@ -57,7 +54,7 @@ export async function GET(
         cliente_id
       `)
       .eq("id", pedidoId)
-      .eq("cliente_id", clienteId)
+      .eq("cliente_id", cliente.id)
       .single();
 
     if (pedidoError) {
@@ -76,7 +73,7 @@ export async function GET(
     }
 
     // Buscar itens do pedido
-    const { data: itens, error: itensError } = await supabase
+    const { data: itens, error: itensError } = await adminClient
       .from("pedido_itens")
       .select(`
         id,

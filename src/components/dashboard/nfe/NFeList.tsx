@@ -3,7 +3,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -112,30 +111,9 @@ export function NFeList({ nfes, onRefresh }: NFeListProps) {
   const handleDownloadXML = async (nfe: any) => {
     setBaixandoXML(nfe.id);
     try {
-      let xmlContent: string;
-
-      // Se tiver o XML no banco, usa direto
-      if (nfe.xml_nf) {
-        xmlContent = nfe.xml_nf;
-      }
-      // Se tiver caminho no bucket, busca do storage
-      else if (nfe.caminho_xml) {
-        const { data } = await supabase.storage
-          .from("nfe-xml")
-          .download(nfe.caminho_xml);
-
-        if (!data) throw new Error("XML não encontrado no storage");
-        xmlContent = await data.text();
-      }
-      // Se não tiver nada, busca da API
-      else {
-        const response = await fetch(`/api/nfe/${nfe.id}/xml`);
-        if (!response.ok) throw new Error("Erro ao baixar XML");
-        xmlContent = await response.text();
-      }
-
-      // Criar e baixar o arquivo
-      const blob = new Blob([xmlContent], { type: "application/xml" });
+      const response = await fetch(`/api/nfe/${nfe.id}/documento?tipo=xml`);
+      if (!response.ok) throw new Error("Erro ao baixar XML");
+      const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -153,28 +131,15 @@ export function NFeList({ nfes, onRefresh }: NFeListProps) {
   const handleDownloadDanfe = async (nfe: any) => {
     setBaixandoDanfe(nfe.id);
     try {
-      let danfeUrl: string;
-
-      // Se tiver URL do DANFE, usa direto
-      if (nfe.danfe_url) {
-        danfeUrl = nfe.danfe_url;
-      }
-      // Se não, busca da API
-      else {
-        const response = await fetch(`/api/nfe/${nfe.id}/danfe`);
-        if (!response.ok) throw new Error("Erro ao baixar DANFE");
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `DANFE-${nfe.chave_acesso || nfe.numero_nf}.pdf`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-        return; // Sai da função pois já baixou
-      }
-
-      // Se tiver URL, abrir em nova aba
-      window.open(danfeUrl, "_blank");
+      const response = await fetch(`/api/nfe/${nfe.id}/documento?tipo=danfe`);
+      if (!response.ok) throw new Error("Erro ao baixar DANFE");
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `DANFE-${nfe.chave_acesso || nfe.numero_nf}.pdf`;
+      a.click();
+      window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error("Erro ao baixar DANFE:", error);
       alert("Erro ao baixar DANFE");

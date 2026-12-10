@@ -68,9 +68,9 @@ function DashboardProtected({ children }: { children: React.ReactNode }) {
   // Loading state unificado e centralizado
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center">
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-background text-foreground">
         <Loader2 className="animate-spin h-12 w-12 text-blue-600 mb-4" />
-        <p className="text-gray-600 text-sm">Carregando dashboard...</p>
+        <p className="text-muted-foreground text-sm">Carregando dashboard...</p>
       </div>
     );
   }
@@ -78,11 +78,11 @@ function DashboardProtected({ children }: { children: React.ReactNode }) {
   if (!user) return null;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      <div className="flex h-screen overflow-hidden">
+    <div className="min-h-dvh bg-background">
+      <div className="flex h-dvh overflow-hidden">
         <DashboardNav />
-        <main className="flex-1 overflow-y-auto">
-          <div className="container mx-auto px-4 py-6 lg:px-6 lg:py-8">
+        <main className="min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[1600px] px-3 py-5 sm:px-4 sm:py-6 lg:px-6 lg:py-8">
             {children}
           </div>
         </main>
