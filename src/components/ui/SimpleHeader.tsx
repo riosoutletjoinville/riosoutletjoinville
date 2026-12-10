@@ -4,6 +4,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 interface SimpleHeaderProps {
   showBackButton?: boolean;
@@ -41,6 +42,10 @@ export default function SimpleHeader({
               {title}
             </h1>
           )}
+
+          <div className={title ? "" : "ml-auto"}>
+            <ThemeToggle label="Tema da loja" />
+          </div>
         </div>
       </div>
     </div>

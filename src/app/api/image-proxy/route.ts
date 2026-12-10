@@ -1,7 +1,8 @@
 // src/app/api/image-proxy/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 
-const SUPABASE_STORAGE_URL = 'https://oithqkjlvdgwlaumcibf.supabase.co/storage/v1/object/public/produtos';
+const SUPABASE_ORIGIN = 'https://oithqkjlvdgwlaumcibf.supabase.co';
+const STORAGE_PUBLIC_PATH = '/storage/v1/object/public/';
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -12,31 +13,41 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Decodifica o path (já que pode vir encoded)
+    let storageObjectPath: string;
     const decodedPath = decodeURIComponent(path);
-    
-    // Remove qualquer tentativa de path traversal
-    const safePath = decodedPath.replace(/\.\./g, '');
-    
-    // Constrói a URL original do Supabase
-    let originalUrl: string;
-    
-    // Se já for URL completa, extrai o caminho
-    if (safePath.startsWith('http')) {
-      const match = safePath.match(/\/produtos\/(.+)$/);
-      if (match && match[1]) {
-        originalUrl = `${SUPABASE_STORAGE_URL}/${match[1]}`;
-      } else {
-        originalUrl = safePath;
+
+    if (decodedPath.startsWith('http://') || decodedPath.startsWith('https://')) {
+      const sourceUrl = new URL(decodedPath);
+      if (
+        sourceUrl.origin !== SUPABASE_ORIGIN ||
+        sourceUrl.search ||
+        sourceUrl.hash ||
+        !sourceUrl.pathname.startsWith(STORAGE_PUBLIC_PATH)
+      ) {
+        return new NextResponse('Invalid image path', { status: 400 });
       }
+
+      storageObjectPath = decodeURIComponent(
+        sourceUrl.pathname.slice(STORAGE_PUBLIC_PATH.length),
+      );
     } else {
-      originalUrl = `${SUPABASE_STORAGE_URL}/${safePath}`;
+      storageObjectPath = `produtos/${decodedPath}`;
     }
 
-    // Faz o fetch da imagem
+    const pathSegments = storageObjectPath.split('/');
+    if (
+      pathSegments.length < 2 ||
+      pathSegments.some((segment) => !segment || segment === '.' || segment === '..')
+    ) {
+      return new NextResponse('Invalid image path', { status: 400 });
+    }
+
+    const originalUrl = `${SUPABASE_ORIGIN}${STORAGE_PUBLIC_PATH}${pathSegments
+      .map(encodeURIComponent)
+      .join('/')}`;
+
     const response = await fetch(originalUrl, {
       headers: {
-        // Preserva headers necessários
         'User-Agent': 'RiosOutlet-ImageProxy/1.0',
       },
     });

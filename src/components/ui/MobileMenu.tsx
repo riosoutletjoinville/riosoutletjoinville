@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
 import HeaderBottom from '../template/header/HeaderBottom';
+import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
 export default function MobileMenu() {
   const [isOpen, setIsOpen] = useState(false);
@@ -70,6 +70,10 @@ export default function MobileMenu() {
               </button>
             </div>
             
+            <div className="flex items-center justify-between border-b border-border p-4">
+              <span className="text-sm font-medium">Tema da loja</span>
+              <ThemeToggle label="Tema da loja" />
+            </div>
             
             {/* HeaderBottom Mobile - Versão Desktop dentro do menu */}
             <div className="p-4">

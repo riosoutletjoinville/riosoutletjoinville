@@ -295,7 +295,7 @@ export default function DashboardNav() {
 
         <div className="border-t border-gray-700 pt-4 mt-6">
           <div className="mb-4 flex justify-center">
-            <ThemeToggle />
+            <ThemeToggle label="Tema do sistema" />
           </div>
           <div className="flex items-center space-x-2 mb-3 px-2">
             <User size={16} className="text-gray-400 flex-shrink-0" />

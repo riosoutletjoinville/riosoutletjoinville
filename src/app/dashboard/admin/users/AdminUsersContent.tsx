@@ -53,6 +53,8 @@ interface User {
   email: string;
   created_at: string;
   last_sign_in_at?: string;
+  ativo: boolean;
+  hasProfile: boolean;
   user_metadata?: UserMetadata;
   app_metadata?: AppMetadata;
   phone?: string;
@@ -92,19 +94,23 @@ export default function AdminUsersContent() {
       const response = await fetch("/api/admin/users");
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Erro ao carregar usuários");
+      const profiles = (data.usuarios || []) as Usuario[];
+      const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
       const mappedUsers: User[] = (data.users || []).map(
         (supabaseUser: SupabaseUser) => ({
           id: supabaseUser.id,
           email: supabaseUser.email || "",
           created_at: supabaseUser.created_at,
           last_sign_in_at: supabaseUser.last_sign_in_at,
+          ativo: profilesById.get(supabaseUser.id)?.ativo ?? false,
+          hasProfile: profilesById.has(supabaseUser.id),
           user_metadata: supabaseUser.user_metadata,
           app_metadata: supabaseUser.app_metadata,
           phone: supabaseUser.phone,
         })
       );
       setUsers(mappedUsers);
-      setUsuarios(data.usuarios || []);
+      setUsuarios(profiles);
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : "Erro desconhecido";
@@ -289,9 +295,11 @@ export default function AdminUsersContent() {
   };
 
   const handleDeleteUser = async (user: User) => {
+    if (!user.hasProfile) return;
+
     const result = await Swal.fire({
       title: "Tem certeza?",
-      text: `Você está prestes a excluir o usuário ${user.email}. Esta ação não pode ser desfeita!`,
+      text: `Você está prestes a excluir ${user.email}. Se houver pedidos ou outros registros vinculados, a conta será desativada para preservar o histórico.`,
       icon: "warning",
       showCancelButton: true,
       confirmButtonColor: "#d33",
@@ -311,6 +319,17 @@ export default function AdminUsersContent() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Erro ao excluir usuário");
 
+        if (data.deactivated) {
+          await loadUsers();
+          Swal.fire({
+            icon: "warning",
+            title: "Conta desativada",
+            text: data.message,
+            confirmButtonText: "Entendi",
+          });
+          return;
+        }
+
         Swal.fire({
           icon: "success",
           title: "Excluído!",
@@ -319,7 +338,7 @@ export default function AdminUsersContent() {
           showConfirmButton: false,
         });
 
-        loadUsers();
+        await loadUsers();
       } catch (error: unknown) {
         const errorMessage =
           error instanceof Error ? error.message : "Erro desconhecido";
@@ -382,9 +401,9 @@ export default function AdminUsersContent() {
         <div>
           <strong>Status:</strong><br>
           <span class="${
-            user.last_sign_in_at ? "text-green-600" : "text-gray-600"
+            user.ativo ? "text-green-600" : "text-gray-600"
           }">
-            ${user.last_sign_in_at ? "Ativo" : "Inativo"}
+            ${user.ativo ? "Ativo" : "Desativado"}
           </span>
         </div>
       </div>
@@ -396,12 +415,16 @@ export default function AdminUsersContent() {
   };
 
   const handleToggleUserStatus = async (user: User) => {
-    const newStatus = !user.last_sign_in_at;
+    if (!user.hasProfile) return;
+
+    const newStatus = !user.ativo;
     const action = newStatus ? "ativar" : "desativar";
 
     const result = await Swal.fire({
       title: `Confirmar ${action} usuário?`,
-      text: `Deseja ${action} o usuário ${user.email}?`,
+      text: newStatus
+        ? `Deseja reativar ${user.email}?`
+        : `Deseja desativar ${user.email}? O acesso será bloqueado e o histórico preservado.`,
       icon: "question",
       showCancelButton: true,
       confirmButtonText: `Sim, ${action}`,
@@ -410,11 +433,22 @@ export default function AdminUsersContent() {
 
     if (result.isConfirmed) {
       try {
+        const response = await fetch("/api/admin/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "set_active", id: user.id, active: newStatus }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || `Erro ao ${action} usuário`);
+
+        await loadUsers();
         Swal.fire({
-          icon: "info",
-          title: "Funcionalidade em desenvolvimento",
-          text: `A ${action}ção de usuários será implementada em breve.`,
-          timer: 3000,
+          icon: "success",
+          title: newStatus ? "Usuário reativado" : "Usuário desativado",
+          text: newStatus
+            ? "O acesso do usuário foi reativado."
+            : "O acesso foi bloqueado e o histórico foi preservado.",
+          timer: 2500,
           showConfirmButton: false,
         });
       } catch (error: unknown) {
@@ -578,12 +612,16 @@ export default function AdminUsersContent() {
                       <TableCell>
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            user.last_sign_in_at
+                            user.ativo
                               ? "bg-green-100 text-green-800"
                               : "bg-gray-100 text-gray-800"
                           }`}
                         >
-                          {user.last_sign_in_at ? "Ativo" : "Inativo"}
+                          {!user.hasProfile
+                            ? "Sem perfil interno"
+                            : user.ativo
+                            ? "Ativo"
+                            : "Desativado"}
                         </span>
                       </TableCell>
                       <TableCell>
@@ -611,13 +649,14 @@ export default function AdminUsersContent() {
                             size="icon"
                             onClick={() => handleToggleUserStatus(user)}
                             title={
-                              user.last_sign_in_at
+                              user.ativo
                                 ? "Desativar usuário"
                                 : "Ativar usuário"
                             }
                             className="h-8 w-8"
+                            disabled={!user.hasProfile}
                           >
-                            {user.last_sign_in_at ? (
+                            {user.ativo ? (
                               <Ban className="h-4 w-4" />
                             ) : (
                               <CheckCircle className="h-4 w-4" />
@@ -629,6 +668,7 @@ export default function AdminUsersContent() {
                             onClick={() => handleDeleteUser(user)}
                             title="Excluir usuário"
                             className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            disabled={!user.hasProfile}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>

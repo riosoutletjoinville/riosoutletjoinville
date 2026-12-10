@@ -1,5 +1,6 @@
 //src/components/template/header/HeaderTop.tsx
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 export default function HeaderTop() {
   return (
@@ -13,7 +14,8 @@ export default function HeaderTop() {
             Meus Pedidos
           </Link>
         </div>
-        <div className="flex space-x-4">
+        <div className="flex items-center gap-4">
+          <ThemeToggle label="Tema da loja" />
           <Link href="/app" className="hover:text-gray-800">
            
           </Link>

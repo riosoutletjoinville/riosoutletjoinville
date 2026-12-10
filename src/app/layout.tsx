@@ -35,7 +35,17 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
             try {
-              const savedTheme = localStorage.getItem("theme");
+              const isDashboard = window.location.pathname.startsWith("/dashboard");
+              let savedTheme = localStorage.getItem(
+                isDashboard ? "dashboard-theme" : "store-theme"
+              );
+              if (
+                savedTheme !== "light" &&
+                savedTheme !== "dark" &&
+                savedTheme !== "system"
+              ) {
+                savedTheme = isDashboard ? localStorage.getItem("theme") : null;
+              }
               const useDarkTheme =
                 savedTheme === "dark" ||
                 (savedTheme !== "light" &&

@@ -3,9 +3,116 @@ import { getAdminActor } from "@/lib/admin-access";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 const userTypes = new Set(["admin", "usuario", "vendedor", "contador"]);
+const inactiveBanDuration = "876000h";
+
+const userHistoryReferences = [
+  { table: "baixas_estoque", column: "usuario_id" },
+  { table: "certificados_a3", column: "usuario_id" },
+  { table: "clientes", column: "created_by" },
+  { table: "configuracoes_fiscais", column: "usuario_id" },
+  { table: "financeiro", column: "usuario_id" },
+  { table: "mercado_livre_tokens", column: "user_id" },
+  { table: "notifications", column: "user_id" },
+  { table: "parcela_negociacoes", column: "usuario_id" },
+  { table: "parcela_pagamentos", column: "usuario_id" },
+  { table: "pedidos", column: "usuario_id" },
+  { table: "pre_pedidos", column: "usuario_id" },
+] as const;
 
 function isEmail(value: unknown): value is string {
   return typeof value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+async function findUserHistoryReferences(
+  adminClient: ReturnType<typeof getAdminClient>,
+  userId: string,
+) {
+  const results = await Promise.all(
+    userHistoryReferences.map(async ({ table, column }) => {
+      const { count, error } = await adminClient
+        .from(table)
+        .select(column, { count: "exact", head: true })
+        .eq(column, userId);
+
+      if (error) throw error;
+
+      return count ? table : null;
+    }),
+  );
+
+  return results.filter(
+    (table): table is (typeof userHistoryReferences)[number]["table"] => table !== null,
+  );
+}
+
+async function updateUserActive(
+  adminClient: ReturnType<typeof getAdminClient>,
+  userId: string,
+  active: boolean,
+  previousActive: boolean,
+) {
+  if (active) {
+    const { error: authError } = await adminClient.auth.admin.updateUserById(userId, {
+      ban_duration: "none",
+    });
+    if (authError) throw authError;
+
+    const { error: profileError } = await adminClient
+      .from("usuarios")
+      .update({ ativo: true, updated_at: new Date().toISOString() })
+      .eq("id", userId);
+
+    if (profileError) {
+      const { error: rollbackError } = await adminClient.auth.admin.updateUserById(
+        userId,
+        { ban_duration: inactiveBanDuration },
+      );
+      if (rollbackError) console.error("Erro ao reverter reativação de usuário:", rollbackError);
+      throw profileError;
+    }
+
+    return;
+  }
+
+  const { error: profileError } = await adminClient
+    .from("usuarios")
+    .update({ ativo: false, updated_at: new Date().toISOString() })
+    .eq("id", userId);
+
+  if (profileError) throw profileError;
+
+  const { error: authError } = await adminClient.auth.admin.updateUserById(userId, {
+    ban_duration: inactiveBanDuration,
+  });
+
+  if (authError) {
+    if (previousActive) {
+      const { error: rollbackError } = await adminClient
+        .from("usuarios")
+        .update({ ativo: true, updated_at: new Date().toISOString() })
+        .eq("id", userId);
+      if (rollbackError) console.error("Erro ao reverter desativação de usuário:", rollbackError);
+    }
+    throw authError;
+  }
+}
+
+async function ensureAnotherActiveAdmin(
+  adminClient: ReturnType<typeof getAdminClient>,
+  userType: string,
+  active: boolean,
+  currentlyActive: boolean,
+) {
+  if (userType !== "admin" || active || !currentlyActive) return true;
+
+  const { count, error } = await adminClient
+    .from("usuarios")
+    .select("id", { count: "exact", head: true })
+    .eq("tipo", "admin")
+    .eq("ativo", true);
+
+  if (error) throw error;
+  return (count ?? 0) > 1;
 }
 
 export async function GET() {
@@ -119,6 +226,49 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
+    if (body.action === "set_active") {
+      const { id, active } = body;
+      if (
+        typeof id !== "string" ||
+        !/^[0-9a-f-]{36}$/i.test(id) ||
+        typeof active !== "boolean" ||
+        (!active && id === actor.user.id)
+      ) {
+        return NextResponse.json({ error: "Dados de status inválidos" }, { status: 400 });
+      }
+
+      const { data: profile, error: profileError } = await adminClient
+        .from("usuarios")
+        .select("tipo, ativo")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (profileError) throw profileError;
+      if (!profile) {
+        return NextResponse.json(
+          { error: "O usuário não possui perfil interno para alterar o acesso" },
+          { status: 404 },
+        );
+      }
+
+      if (
+        !(await ensureAnotherActiveAdmin(
+          adminClient,
+          profile.tipo,
+          active,
+          profile.ativo,
+        ))
+      ) {
+        return NextResponse.json(
+          { error: "Não é possível desativar o último administrador ativo" },
+          { status: 409 },
+        );
+      }
+
+      await updateUserActive(adminClient, id, active, profile.ativo);
+      return NextResponse.json({ success: true, active });
+    }
+
     if (body.action === "delete") {
       if (
         typeof body.id !== "string" ||
@@ -128,11 +278,61 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Usuário inválido" }, { status: 400 });
       }
 
-      const { error } = await adminClient.auth.admin.deleteUser(body.id);
-      if (error) throw error;
+      const { data: profile, error: profileLookupError } = await adminClient
+        .from("usuarios")
+        .select("*")
+        .eq("id", body.id)
+        .maybeSingle();
 
-      const { error: profileError } = await adminClient.from("usuarios").delete().eq("id", body.id);
-      if (profileError) throw profileError;
+      if (profileLookupError) throw profileLookupError;
+      if (!profile) {
+        return NextResponse.json(
+          { error: "O usuário não possui perfil interno e não pode ser excluído por aqui" },
+          { status: 404 },
+        );
+      }
+
+      const historyReferences = await findUserHistoryReferences(adminClient, body.id);
+      if (historyReferences.length > 0) {
+        if (
+          !(await ensureAnotherActiveAdmin(
+            adminClient,
+            profile.tipo,
+            false,
+            profile.ativo,
+          ))
+        ) {
+          return NextResponse.json(
+            { error: "Não é possível desativar o último administrador ativo" },
+            { status: 409 },
+          );
+        }
+
+        await updateUserActive(adminClient, body.id, false, profile.ativo);
+        return NextResponse.json({
+          success: true,
+          deactivated: true,
+          message:
+            "Este usuário possui pedidos ou outros registros vinculados. A conta foi desativada para preservar o histórico.",
+        });
+      }
+
+      const { error: deleteProfileError } = await adminClient
+        .from("usuarios")
+        .delete()
+        .eq("id", body.id);
+      if (deleteProfileError) throw deleteProfileError;
+
+      const { error: deleteAuthError } = await adminClient.auth.admin.deleteUser(body.id);
+      if (deleteAuthError) {
+        const { error: restoreProfileError } = await adminClient
+          .from("usuarios")
+          .upsert(profile, { onConflict: "id" });
+        if (restoreProfileError) {
+          console.error("Erro ao restaurar perfil após falha ao excluir usuário:", restoreProfileError);
+        }
+        throw deleteAuthError;
+      }
 
       return NextResponse.json({ success: true });
     }
@@ -140,6 +340,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Ação inválida" }, { status: 400 });
   } catch (error) {
     console.error("Erro na API de usuários administrativos:", error);
-    return NextResponse.json({ error: "Não foi possível atualizar o usuário" }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Erro inesperado";
+    return NextResponse.json(
+      { error: `Não foi possível atualizar o usuário: ${message}` },
+      { status: 500 },
+    );
   }
 }

@@ -4,7 +4,6 @@
 import Image from "next/image";
 import { useState, useMemo } from "react";
 
-const SUPABASE_STORAGE_URL = 'https://oithqkjlvdgwlaumcibf.supabase.co/storage/v1/object/public/produtos';
 const PROXY_URL = '/api/image-proxy'; // Nossa API proxy
 
 interface ProductImageProps {
@@ -72,6 +71,7 @@ export default function ProductImage({
       return '';
     }
   }, [src, error]);
+  const isProxyImage = imageUrl.startsWith(PROXY_URL);
 
   // Se não tiver URL ou erro, mostra placeholder
   if (!imageUrl || error) {
@@ -94,6 +94,33 @@ export default function ProductImage({
     );
   }
 
+  if (isProxyImage) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={imageUrl}
+        alt={alt}
+        width={fill ? undefined : width}
+        height={fill ? undefined : height}
+        className={className}
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        fetchPriority={priority ? "high" : undefined}
+        onError={() => setError(true)}
+        style={
+          fill
+            ? {
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+              }
+            : undefined
+        }
+      />
+    );
+  }
+
   // Para imagens de terceiros (Mercado Livre, etc), podemos usar unoptimized
   //const shouldOptimize = !imageUrl.includes('mlstatic.com') && 
                         // !imageUrl.includes('facebook.com');
@@ -110,7 +137,6 @@ export default function ProductImage({
       sizes={sizes}
       onError={() => setError(true)}
       //unoptimized={!shouldOptimize} 
-      unoptimized={false} 
     />
   );
 }

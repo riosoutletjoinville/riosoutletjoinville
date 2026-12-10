@@ -3,7 +3,7 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme, type ThemePreference } from "@/contexts/ThemeContext";
 
-export function ThemeToggle() {
+export function ThemeToggle({ label = "Tema de exibição" }: { label?: string }) {
   const { theme, setTheme } = useTheme();
 
   const options: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
@@ -15,7 +15,7 @@ export function ThemeToggle() {
   return (
     <div
       role="group"
-      aria-label="Tema de exibição"
+      aria-label={label}
       className="inline-flex items-center rounded-lg border border-border bg-card p-1"
     >
       {options.map(({ value, label, icon: Icon }) => (

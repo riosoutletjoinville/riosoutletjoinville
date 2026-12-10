@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { LogOut, User, Package, MapPin, FileText, Home } from 'lucide-react';
 import { useClienteAuth } from '@/contexts/ClienteAuthContext';
 import Image from 'next/image';
+import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
 interface ClienteHeaderProps {
   activeTab?: 'pedidos' | 'dados' | 'enderecos' | 'nfe';
@@ -72,6 +73,9 @@ export default function ClienteHeader({ activeTab = 'pedidos' }: ClienteHeaderPr
 
           {/* User Info */}
           <div className="flex items-center gap-4">
+            <div className="hidden lg:block">
+              <ThemeToggle label="Tema da loja" />
+            </div>
             <div className="hidden sm:block text-right">
               <p className="text-sm font-medium text-gray-900">
                 Olá, {cliente.nome || cliente.razao_social?.split(' ')[0] || 'Cliente'}
@@ -119,6 +123,9 @@ export default function ClienteHeader({ activeTab = 'pedidos' }: ClienteHeaderPr
               </Link>
             );
           })}
+        </div>
+        <div className="flex justify-end pb-3 lg:hidden">
+          <ThemeToggle label="Tema da loja" />
         </div>
       </div>
     </header>
