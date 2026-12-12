@@ -40,17 +40,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const initialCheckDone = useRef(false);
 
-  const buscarPerfilUsuario = useCallback(async (email: string) => {
+  const buscarPerfilUsuario = useCallback(async (userId: string) => {
     // Verificar cache primeiro
-    if (perfilCache.has(email)) {
-      return perfilCache.get(email)!;
+    if (perfilCache.has(userId)) {
+      return perfilCache.get(userId)!;
     }
 
     try {
       const { data, error } = await supabase
         .from('usuarios')
         .select('*')
-        .eq('email', email)
+        .eq('id', userId)
         .single();
 
       if (error) {
@@ -59,7 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Armazenar no cache
-      perfilCache.set(email, data as UsuarioPerfil);
+      perfilCache.set(userId, data as UsuarioPerfil);
       return data as UsuarioPerfil;
     } catch (error) {
       console.error('Erro ao buscar perfil:', error);
@@ -94,9 +94,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const currentUser = session?.user ?? null;
         setUser(currentUser);
         
-        if (currentUser?.email) {
-          const perfilData = await buscarPerfilUsuario(currentUser.email);
-          setPerfil(perfilData);
+        if (currentUser?.id) {
+          const perfilData = await buscarPerfilUsuario(currentUser.id);
+          if (perfilData && !perfilData.ativo) {
+            perfilCache.delete(currentUser.id);
+            const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+            if (signOutError) {
+              console.error("Erro ao encerrar sessão de usuário inativo:", signOutError);
+            }
+            setUser(null);
+            setPerfil(null);
+          } else {
+            setPerfil(perfilData);
+          }
         }
       } catch (error) {
         console.error("Erro ao inicializar auth:", error);
@@ -112,18 +122,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const newUser = session?.user ?? null;
       setUser(newUser);
       
-      if (newUser?.email) {
-        const perfilData = await buscarPerfilUsuario(newUser.email);
+      if (newUser?.id) {
+        const perfilData = await buscarPerfilUsuario(newUser.id);
         setPerfil(perfilData);
         
-        if (event === "SIGNED_IN" && window.location.pathname === "/login") {
+        if (
+          perfilData?.ativo &&
+          event === "SIGNED_IN" &&
+          window.location.pathname === "/login"
+        ) {
           redirectBasedOnRole(perfilData);
         }
       } else {
         setPerfil(null);
         if (event === "SIGNED_OUT") {
           perfilCache.clear(); // Limpar cache no logout
-          router.replace("/");
+          if (window.location.pathname !== "/login") {
+            router.replace("/");
+          }
         }
       }
     });
@@ -142,8 +158,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: error.message };
       }
 
-      if (data.user?.email) {
-        const perfilData = await buscarPerfilUsuario(data.user.email);
+      if (data.user?.id) {
+        const perfilData = await buscarPerfilUsuario(data.user.id);
+        if (perfilData && !perfilData.ativo) {
+          perfilCache.delete(data.user.id);
+          const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+          if (signOutError) {
+            console.error("Erro ao encerrar sessão de usuário inativo:", signOutError);
+          }
+          setUser(null);
+          setPerfil(null);
+          return {
+            success: false,
+            error: "Esta conta está desativada. Contate o administrador.",
+          };
+        }
+
         setPerfil(perfilData);
         redirectBasedOnRole(perfilData);
       }
@@ -174,7 +204,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = logout;
 
   const hasPermission = useCallback((permissoes: string | string[]): boolean => {
-    if (!perfil) return false;
+    if (!perfil?.ativo) return false;
     if (perfil.tipo === 'admin') return true;
     
     const permissoesArray = Array.isArray(permissoes) ? permissoes : [permissoes];

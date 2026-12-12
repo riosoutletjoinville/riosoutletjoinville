@@ -400,7 +400,28 @@ export default function SelecionarCondicaoPagamentoModal({
         {parcelas.length > 0 && (
           <div className="mb-6">
             <h3 className="text-lg font-medium mb-3">Preview das Parcelas</h3>
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="space-y-2 sm:hidden">
+              {parcelas.map((parcela) => (
+                <article
+                  key={parcela.numero}
+                  className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm"
+                >
+                  <div>
+                    <p className="font-medium">Parcela {parcela.numero}</p>
+                    <p className="text-gray-500">
+                      Vencimento:{" "}
+                      {new Date(
+                        parcela.data_vencimento + "T12:00:00",
+                      ).toLocaleDateString("pt-BR")}
+                    </p>
+                  </div>
+                  <p className="shrink-0 font-medium">
+                    R$ {parcela.valor.toFixed(2)}
+                  </p>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto rounded-lg border sm:block">
               <table className="w-full min-w-[28rem]">
                 <thead className="bg-gray-50">
                   <tr>

@@ -208,7 +208,7 @@ export default function FiltroLateral({
 
         // Carregar faixa de preço baseada no contexto
         let query = supabase
-          .from("produtos")
+          .from("catalogo_produtos")
           .select("preco")
           .eq("ativo", true);
 

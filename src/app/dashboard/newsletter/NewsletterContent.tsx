@@ -82,7 +82,46 @@ export default function NewsletterContent() {
         <div className="p-4 border-b">
           <h2 className="text-lg font-semibold">Lista de Assinantes</h2>
         </div>
-        <div className="overflow-x-auto">
+        <div className="space-y-3 p-4 xl:hidden">
+          {assinantes.length === 0 ? (
+            <p className="py-4 text-center text-sm text-gray-500">
+              Nenhum inscrito encontrado.
+            </p>
+          ) : (
+            assinantes.map((assinante) => (
+              <article
+                key={assinante.id}
+                className="space-y-3 rounded-lg border p-4"
+              >
+                <div className="min-w-0">
+                  <h3 className="break-all font-medium">{assinante.email}</h3>
+                  <p className="break-words text-sm text-gray-600">
+                    {assinante.nome || "Nome não informado"}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t pt-3">
+                  <span className="text-sm text-gray-500">
+                    {new Date(assinante.data_inscricao).toLocaleDateString(
+                      "pt-BR",
+                    )}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded px-2 py-1 text-xs ${
+                      assinante.ativo && assinante.confirmado
+                        ? "bg-green-100 text-green-800"
+                        : "bg-yellow-100 text-yellow-800"
+                    }`}
+                  >
+                    {assinante.ativo && assinante.confirmado
+                      ? "Ativo"
+                      : "Pendente"}
+                  </span>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+        <div className="hidden overflow-x-auto xl:block">
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>

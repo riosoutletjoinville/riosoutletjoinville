@@ -90,7 +90,7 @@ async function CategoriaContent({ params, searchParams }: Props) {
 
   // Buscar produtos com filtros
   let query = supabase
-    .from("produtos")
+    .from("catalogo_produtos")
     .select(`
       *,
       marca:marcas(nome),
@@ -159,7 +159,7 @@ async function CategoriaContent({ params, searchParams }: Props) {
 
   // Calcular faixa de preço dos produtos para esta categoria
   const { data: priceRangeData } = await supabase
-    .from("produtos")
+    .from("catalogo_produtos")
     .select("preco")
     .eq("ativo", true)
     .eq("visivel", true)
@@ -174,7 +174,7 @@ async function CategoriaContent({ params, searchParams }: Props) {
 
   // Buscar cores disponíveis
   const { data: produtosDaCategoria } = await supabase
-    .from("produtos")
+    .from("catalogo_produtos")
     .select("id")
     .eq("ativo", true)
     .eq("visivel", true)

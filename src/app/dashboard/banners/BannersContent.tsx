@@ -221,7 +221,7 @@ export default function BannersContent() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <div className="flex justify-between items-center mb-8">
+      <div className="mb-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-3xl font-bold">Gerenciar Banners</h1>
         <button
           onClick={() => {
@@ -261,7 +261,7 @@ export default function BannersContent() {
                     <div
                       ref={provided.innerRef}
                       {...provided.draggableProps}
-                      className={`bg-white rounded-lg shadow border p-4 flex items-center gap-4 transition-all ${
+                      className={`bg-white rounded-lg shadow border p-4 flex flex-col items-stretch gap-4 transition-all sm:flex-row sm:items-center ${
                         snapshot.isDragging ? "shadow-lg ring-2 ring-blue-500 opacity-50" : ""
                       } ${salvandoOrdem ? "pointer-events-none opacity-60" : ""}`}
                     >
@@ -274,7 +274,7 @@ export default function BannersContent() {
                         </svg>
                       </div>
 
-                      <div className="w-32 h-20 relative flex-shrink-0">
+                      <div className="relative h-40 w-full flex-shrink-0 sm:h-20 sm:w-32">
                         <Image
                           src={banner.imagem_url}
                           alt={banner.titulo}
@@ -302,7 +302,7 @@ export default function BannersContent() {
                         </div>
                       </div>
 
-                      <div className="flex gap-2">
+                      <div className="flex justify-end gap-2 sm:justify-start">
                         <button
                           onClick={() => {
                             setBannerEditando(banner);

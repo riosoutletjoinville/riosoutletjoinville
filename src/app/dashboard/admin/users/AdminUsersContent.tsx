@@ -3,9 +3,11 @@
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { supabase, useAuth } from "@/contexts/AuthContext";
 import { formatPhone, unformatPhone } from "@/utils/formatPhone";
 import {
   Table,
@@ -78,8 +80,59 @@ interface SupabaseUser {
   phone?: string;
 }
 
+function UsersTableSkeleton() {
+  return (
+    <div role="status" aria-live="polite" className="space-y-3">
+      <span className="sr-only">Carregando usuários...</span>
+      <div aria-hidden="true" className="space-y-3">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div
+            key={index}
+            className="animate-pulse rounded-lg border bg-white p-3 xl:grid xl:grid-cols-6 xl:items-center xl:gap-4 xl:p-4"
+          >
+            <div className="mb-3 space-y-2 xl:mb-0">
+              <div className="h-4 w-40 rounded bg-gray-200" />
+              <div className="h-3 w-28 rounded bg-gray-200 xl:hidden" />
+            </div>
+            <div className="mb-3 flex items-center justify-between xl:mb-0">
+              <div className="h-3 w-16 rounded bg-gray-200 xl:hidden" />
+              <div className="h-6 w-24 rounded bg-gray-200" />
+            </div>
+            <div className="mb-3 flex items-center justify-between xl:mb-0">
+              <div className="h-3 w-20 rounded bg-gray-200 xl:hidden" />
+              <div className="h-4 w-24 rounded bg-gray-200" />
+            </div>
+            <div className="mb-3 flex items-center justify-between xl:mb-0">
+              <div className="h-3 w-24 rounded bg-gray-200 xl:hidden" />
+              <div className="h-4 w-24 rounded bg-gray-200" />
+            </div>
+            <div className="mb-3 flex items-center justify-between xl:mb-0">
+              <div className="h-3 w-16 rounded bg-gray-200 xl:hidden" />
+              <div className="h-6 w-20 rounded bg-gray-200" />
+            </div>
+            <div className="flex items-center justify-between xl:justify-end">
+              <div className="h-3 w-16 rounded bg-gray-200 xl:hidden" />
+              <div className="flex gap-2">
+                {Array.from({ length: 4 }, (_, actionIndex) => (
+                  <div
+                    key={actionIndex}
+                    className="h-9 w-9 rounded-md bg-gray-200"
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminUsersContent() {
+  const { user: authenticatedUser, logout } = useAuth();
+  const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
   const [loading, setLoading] = useState(false);
   const [newUser, setNewUser] = useState({ email: "", password: "" });
   const [error, setError] = useState<string>("");
@@ -90,6 +143,8 @@ export default function AdminUsersContent() {
   }, []);
 
   const loadUsers = async () => {
+    setUsersLoading(true);
+    setError("");
     try {
       const response = await fetch("/api/admin/users");
       const data = await response.json();
@@ -116,6 +171,8 @@ export default function AdminUsersContent() {
         error instanceof Error ? error.message : "Erro desconhecido";
       console.error("Erro ao carregar usuários:", error);
       setError(`Erro ao carregar usuários: ${errorMessage}`);
+    } finally {
+      setUsersLoading(false);
     }
   };
 
@@ -210,7 +267,7 @@ export default function AdminUsersContent() {
           id="swal-password" 
           type="password" 
           class="swal2-input" 
-          placeholder="Deixe em branco para manter a atual"
+          placeholder="Opcional; mínimo de 8 caracteres"
         >
       </div>
       <div>
@@ -255,6 +312,13 @@ export default function AdminUsersContent() {
           return false;
         }
 
+        if (password.length > 0 && password.length < 8) {
+          Swal.showValidationMessage(
+            "A nova senha deve ter pelo menos 8 caracteres"
+          );
+          return false;
+        }
+
         const phoneClean = unformatPhone(phone);
 
         return { email, name, phone: phoneClean, password, tipo };
@@ -272,6 +336,32 @@ export default function AdminUsersContent() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Erro ao atualizar usuário");
 
+        if (authenticatedUser?.id === user.id) {
+          let sessionRefreshed = false;
+          try {
+            const { data: sessionData, error: sessionError } =
+              await supabase.auth.refreshSession();
+            if (sessionError) throw sessionError;
+            sessionRefreshed = sessionData.session !== null;
+          } catch (error) {
+            console.error(
+              "Erro ao atualizar a sessão após editar a própria conta:",
+              error,
+            );
+          }
+
+          if (!sessionRefreshed) {
+            await Swal.fire({
+              icon: "success",
+              title: "Alterações salvas",
+              text: "Sua sessão expirou. Entre novamente com as credenciais atualizadas.",
+            });
+            await logout();
+            router.replace("/login");
+            return;
+          }
+        }
+
         Swal.fire({
           icon: "success",
           title: "Sucesso!",
@@ -280,7 +370,7 @@ export default function AdminUsersContent() {
           showConfirmButton: false,
         });
 
-        loadUsers();
+        await loadUsers();
       } catch (error: unknown) {
         const errorMessage =
           error instanceof Error ? error.message : "Erro desconhecido";
@@ -466,8 +556,8 @@ export default function AdminUsersContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Gerenciar Usuários</h1>
+      <div className="flex items-center justify-between pl-12 lg:pl-0">
+        <h1 className="text-2xl font-bold sm:text-3xl">Gerenciar Usuários</h1>
       </div>
 
       {error && (
@@ -500,13 +590,13 @@ export default function AdminUsersContent() {
                 <Key className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
                 <Input
                   type="password"
-                  placeholder="Senha (mínimo 6 caracteres)"
+                  placeholder="Senha (mínimo 8 caracteres)"
                   value={newUser.password}
                   onChange={(e) =>
                     setNewUser({ ...newUser, password: e.target.value })
                   }
                   required
-                  minLength={6}
+                  minLength={8}
                   className="pl-10"
                 />
               </div>
@@ -530,12 +620,17 @@ export default function AdminUsersContent() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Usuários do Sistema ({users.length})</CardTitle>
+          <CardTitle>
+            Usuários do Sistema {!usersLoading && `(${users.length})`}
+          </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
+          {usersLoading && <UsersTableSkeleton />}
+          <div
+            className={`rounded-md xl:border ${usersLoading ? "hidden" : ""}`}
+          >
+            <Table className="block w-full xl:table">
+              <TableHeader className="hidden xl:table-header-group">
                 <TableRow>
                   <TableHead>Usuário</TableHead>
                   <TableHead>Tipo</TableHead>
@@ -545,22 +640,33 @@ export default function AdminUsersContent() {
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="block xl:table-row-group">
                 {users.map((user) => {
                   const userTipo = getUserTipo(user.id, user.email);
                   return (
-                    <TableRow key={user.id} className="hover:bg-gray-50">
-                      <TableCell className="font-medium">
-                        <div className="flex flex-col">
-                          <span className="font-semibold">{user.email}</span>
+                    <TableRow
+                      key={user.id}
+                      className="mb-3 block rounded-lg border bg-white px-3 py-2 shadow-sm transition-colors hover:bg-gray-50 xl:mb-0 xl:table-row xl:rounded-none xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none"
+                    >
+                      <TableCell className="flex min-w-0 flex-col items-start gap-1 border-b py-2 whitespace-normal last:border-0 xl:table-cell xl:border-0 xl:px-2 xl:py-2 xl:whitespace-nowrap">
+                        <span className="text-xs font-medium uppercase text-gray-500 xl:hidden">
+                          Usuário
+                        </span>
+                        <div className="flex w-full min-w-0 flex-col text-left">
+                          <span className="break-words font-semibold">
+                            {user.email}
+                          </span>
                           {user.user_metadata?.name && (
-                            <span className="text-sm text-gray-600">
+                            <span className="break-words text-sm text-gray-600">
                               {user.user_metadata.name}
                             </span>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="flex items-start justify-between gap-3 border-b py-2 whitespace-normal last:border-0 xl:table-cell xl:border-0 xl:px-2 xl:py-2 xl:whitespace-nowrap">
+                        <span className="w-20 shrink-0 pt-1 text-xs font-medium uppercase text-gray-500 xl:hidden">
+                          Tipo
+                        </span>
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                             userTipo === "admin"
@@ -575,8 +681,11 @@ export default function AdminUsersContent() {
                           {userTipo === "contador" ? "Contador" : userTipo}
                         </span>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col">
+                      <TableCell className="flex items-start justify-between gap-3 border-b py-2 whitespace-normal last:border-0 xl:table-cell xl:border-0 xl:px-2 xl:py-2 xl:whitespace-nowrap">
+                        <span className="w-20 shrink-0 pt-1 text-xs font-medium uppercase text-gray-500 xl:hidden">
+                          Criado em
+                        </span>
+                        <div className="flex flex-1 flex-col text-right xl:text-left">
                           <span>
                             {new Date(user.created_at).toLocaleDateString(
                               "pt-BR"
@@ -589,9 +698,12 @@ export default function AdminUsersContent() {
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="flex items-start justify-between gap-3 border-b py-2 whitespace-normal last:border-0 xl:table-cell xl:border-0 xl:px-2 xl:py-2 xl:whitespace-nowrap">
+                        <span className="w-20 shrink-0 pt-1 text-xs font-medium uppercase text-gray-500 xl:hidden">
+                          Último acesso
+                        </span>
                         {user.last_sign_in_at ? (
-                          <div className="flex flex-col">
+                          <div className="flex flex-1 flex-col text-right xl:text-left">
                             <span>
                               {new Date(
                                 user.last_sign_in_at
@@ -604,12 +716,15 @@ export default function AdminUsersContent() {
                             </span>
                           </div>
                         ) : (
-                          <span className="text-gray-400 italic">
+                          <span className="flex-1 text-right text-gray-400 italic xl:text-left">
                             Nunca acessou
                           </span>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="flex items-start justify-between gap-3 border-b py-2 whitespace-normal last:border-0 xl:table-cell xl:border-0 xl:px-2 xl:py-2 xl:whitespace-nowrap">
+                        <span className="w-20 shrink-0 pt-1 text-xs font-medium uppercase text-gray-500 xl:hidden">
+                          Status
+                        </span>
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                             user.ativo
@@ -624,14 +739,18 @@ export default function AdminUsersContent() {
                             : "Desativado"}
                         </span>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex justify-end gap-1">
+                      <TableCell className="flex flex-col items-start gap-1 py-2 whitespace-normal xl:table-cell xl:px-2 xl:py-2 xl:whitespace-nowrap">
+                        <span className="text-xs font-medium uppercase text-gray-500 xl:hidden">
+                          Ações
+                        </span>
+                        <div className="flex w-full min-w-0 flex-wrap justify-start gap-1 xl:w-auto xl:flex-nowrap xl:justify-end">
                           <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => handleViewUser(user)}
+                            aria-label="Visualizar usuário"
                             title="Visualizar usuário"
-                            className="h-8 w-8"
+                            className="h-10 w-10 xl:h-8 xl:w-8"
                           >
                             <Eye className="h-4 w-4" />
                           </Button>
@@ -639,8 +758,9 @@ export default function AdminUsersContent() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleEditUser(user)}
+                            aria-label="Editar usuário"
                             title="Editar usuário"
-                            className="h-8 w-8"
+                            className="h-10 w-10 xl:h-8 xl:w-8"
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
@@ -653,7 +773,12 @@ export default function AdminUsersContent() {
                                 ? "Desativar usuário"
                                 : "Ativar usuário"
                             }
-                            className="h-8 w-8"
+                            aria-label={
+                              user.ativo
+                                ? "Desativar usuário"
+                                : "Ativar usuário"
+                            }
+                            className="h-10 w-10 xl:h-8 xl:w-8"
                             disabled={!user.hasProfile}
                           >
                             {user.ativo ? (
@@ -666,8 +791,9 @@ export default function AdminUsersContent() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleDeleteUser(user)}
+                            aria-label="Excluir usuário"
                             title="Excluir usuário"
-                            className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            className="h-10 w-10 text-red-600 hover:text-red-700 hover:bg-red-50 xl:h-8 xl:w-8"
                             disabled={!user.hasProfile}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -680,7 +806,7 @@ export default function AdminUsersContent() {
               </TableBody>
             </Table>
           </div>
-          {users.length === 0 && (
+          {!usersLoading && users.length === 0 && (
             <div className="text-center py-12 text-gray-500">
               <User className="h-12 w-12 mx-auto text-gray-300 mb-4" />
               <p>Nenhum usuário encontrado</p>

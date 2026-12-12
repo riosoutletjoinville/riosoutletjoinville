@@ -51,8 +51,13 @@ export default function MercadoLivreContent() {
         return;
       }
 
-      // ✅ Passe o cliente browser para o serviço
-      const connected = await mercadoLivreService.isUserConnected(supabase);
+      const connectionResponse = await fetch("/api/mercadolibre/connection");
+      const connectionResult = await connectionResponse.json();
+      if (!connectionResponse.ok) {
+        throw new Error(connectionResult.error || "Falha ao verificar conexão");
+      }
+
+      const connected = connectionResult.isConnected;
       setIsConnected(connected);
       console.log('Status de conexão:', connected);
 
@@ -62,8 +67,7 @@ export default function MercadoLivreContent() {
         return;
       }
 
-      // ✅ Passe o cliente browser para o serviço
-      const info = await mercadoLivreService.getConnectionInfo(supabase);
+      const info = connectionResult.connectionInfo;
       console.log('Informações de conexão:', info);
       setConnectionInfo(info as ConnectionInfo);
 

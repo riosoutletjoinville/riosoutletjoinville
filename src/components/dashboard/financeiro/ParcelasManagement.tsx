@@ -944,7 +944,55 @@ const handleMarcarComoPago = async (parcela: Parcela) => {
             </select>
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className="space-y-3 p-4 xl:hidden">
+          {clientesPaginados.length === 0 ? (
+            <p className="py-4 text-center text-sm text-gray-500">
+              Nenhum cliente encontrado.
+            </p>
+          ) : (
+            clientesPaginados.map((clienteResumo, index) => (
+              <article
+                key={clienteResumo.cliente?.id ?? index}
+                className="space-y-3 rounded-lg border border-gray-200 p-4"
+              >
+                <h3 className="break-words font-medium text-gray-900">
+                  {getClienteNome(clienteResumo.cliente)}
+                </h3>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                  <div>
+                    <dt className="text-gray-500">Parcelas</dt>
+                    <dd>{clienteResumo.quantidadeParcelas}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-gray-500">Pendente</dt>
+                    <dd>{formatarMoeda(clienteResumo.totalPendente)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-gray-500">Atrasado</dt>
+                    <dd>{formatarMoeda(clienteResumo.totalAtrasado)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-gray-500">Pago</dt>
+                    <dd>{formatarMoeda(clienteResumo.totalPago)}</dd>
+                  </div>
+                </dl>
+                <button
+                  onClick={() =>
+                    abrirModalParcelas(
+                      clienteResumo.cliente,
+                      clienteResumo.parcelas,
+                    )
+                  }
+                  className="flex min-h-11 w-full items-center justify-center rounded-md bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-700"
+                >
+                  <Eye size={14} className="mr-1" />
+                  Ver Parcelas
+                </button>
+              </article>
+            ))
+          )}
+        </div>
+        <div className="hidden overflow-x-auto xl:block">
         <table className="w-full min-w-[44rem]">
           <thead className="bg-gray-50">
             <tr>

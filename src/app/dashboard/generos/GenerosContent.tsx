@@ -188,7 +188,7 @@ export default function GenerosContent() {
 
   return (
     <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-3xl font-bold">Gêneros</h1>
         <button
           onClick={() => setShowForm(true)}
@@ -271,7 +271,53 @@ export default function GenerosContent() {
 
       {/* Tabela */}
       <div className="bg-white rounded-lg shadow-md overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="space-y-3 p-4 xl:hidden">
+          {currentItems.map((genero) => (
+            <article
+              key={genero.id}
+              className="space-y-3 rounded-lg border border-gray-200 p-4"
+            >
+              <h3 className="font-medium text-gray-900">{genero.nome}</h3>
+              <dl className="grid grid-cols-2 gap-3 text-sm">
+                <div className="col-span-2 min-w-0">
+                  <dt className="text-gray-500">Slug</dt>
+                  <dd className="break-all font-mono text-gray-700">
+                    {genero.slug || "—"}
+                  </dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-gray-500">Criado em</dt>
+                  <dd className="text-gray-700">
+                    {new Date(genero.created_at).toLocaleDateString("pt-BR")}
+                  </dd>
+                </div>
+              </dl>
+              <div className="flex justify-end gap-2 border-t pt-3">
+                <button
+                  onClick={() => {
+                    setEditingGenero(genero);
+                    setFormData({ nome: genero.nome, slug: genero.slug });
+                    setShowForm(true);
+                  }}
+                  className="flex h-10 w-10 items-center justify-center rounded text-blue-600 hover:bg-blue-50 hover:text-blue-800"
+                  title="Editar"
+                  aria-label={`Editar gênero ${genero.nome}`}
+                >
+                  <Edit size={18} />
+                </button>
+                <button
+                  onClick={() => handleDelete(genero.id)}
+                  className="flex h-10 w-10 items-center justify-center rounded text-red-600 hover:bg-red-50 hover:text-red-800"
+                  title="Excluir"
+                  aria-label={`Excluir gênero ${genero.nome}`}
+                >
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto xl:block">
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
@@ -366,13 +412,13 @@ export default function GenerosContent() {
 
         {/* Paginação (manter igual) */}
         {totalPages > 1 && (
-          <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-            <div className="flex items-center justify-between">
+          <div className="border-t border-gray-200 bg-gray-50 px-4 py-4 sm:px-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm text-gray-700">
                 Mostrando {startIndex + 1} a {Math.min(startIndex + itemsPerPage, filteredGeneros.length)} de {filteredGeneros.length} resultados
               </div>
               
-              <div className="flex items-center space-x-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                   disabled={currentPage === 1}

@@ -80,7 +80,7 @@ export function useSearch() {
 
       // Busca no banco com ILIKE (busca aproximada)
       let supabaseQuery = supabase
-        .from("produtos")
+        .from("catalogo_produtos")
         .select(`
           id,
           titulo,

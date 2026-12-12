@@ -75,8 +75,12 @@ export default function MercadoLivreProdutos() {
           return;
         }
 
-        // PASSO 2: Verificar conexão com ML (PASSANDO O CLIENT)
-        const isConnected = await mercadoLivreService.isUserConnected(supabase);
+        const connectionResponse = await fetch("/api/mercadolibre/connection");
+        const connectionResult = await connectionResponse.json();
+        if (!connectionResponse.ok) {
+          throw new Error(connectionResult.error || "Falha ao verificar conexão");
+        }
+        const isConnected = connectionResult.isConnected;
 
         if (!isConnected) {
           setError(
@@ -171,7 +175,12 @@ export default function MercadoLivreProdutos() {
         return;
       }
 
-      const isConnected = await mercadoLivreService.isUserConnected(supabase);
+      const connectionResponse = await fetch("/api/mercadolibre/connection");
+      const connectionResult = await connectionResponse.json();
+      if (!connectionResponse.ok) {
+        throw new Error(connectionResult.error || "Falha ao verificar conexão");
+      }
+      const isConnected = connectionResult.isConnected;
       if (!isConnected) {
         setError("Não conectado ao Mercado Livre. Conecte sua conta primeiro.");
         setLoading(false);

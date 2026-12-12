@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
     let configError = null;
 
     if (empresaId) {
-      const result = await supabase
+      const result = await adminClient
         .from("configuracoes_fiscais")
         .select("*")
         .eq("empresa_id", empresaId)
@@ -150,7 +150,7 @@ export async function POST(request: NextRequest) {
     if (!configFiscal && !configError) {
       console.log("⚠️ Buscando configuração fiscal global");
 
-      const result = await supabase
+      const result = await adminClient
         .from("configuracoes_fiscais")
         .select("*")
         .limit(1)
@@ -766,7 +766,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 9. Atualizar número da última NF-e
-    await supabase
+    await adminClient
       .from("configuracoes_fiscais")
       .update({
         numero_ultima_nfe: numeroNFe,

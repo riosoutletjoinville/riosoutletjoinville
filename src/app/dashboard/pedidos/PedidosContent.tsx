@@ -3,7 +3,7 @@
 export const dynamic = "force-dynamic";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useAuth } from "@/contexts/AuthContext";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { generatePedidoPDF } from "@/lib/generatePedidoPDF";
@@ -204,6 +204,29 @@ export interface NotaFiscal {
   danfe_url: string | null;
   created_at: string;
   data_emissao: string | null;
+}
+
+function ResponsiveTableCell({
+  label,
+  children,
+  valueClassName = "",
+}: {
+  label: string;
+  children: ReactNode;
+  valueClassName?: string;
+}) {
+  return (
+    <td className="flex items-start justify-between gap-3 border-b border-gray-100 px-0 py-2 text-sm last:border-0 lg:table-cell lg:border-0 lg:px-6 lg:py-4">
+      <span className="shrink-0 text-xs font-medium text-gray-500 lg:hidden">
+        {label}
+      </span>
+      <div
+        className={`min-w-0 break-words text-right lg:text-left ${valueClassName}`}
+      >
+        {children}
+      </div>
+    </td>
+  );
 }
 
 export default function PedidosContent() {
@@ -1543,7 +1566,7 @@ export default function PedidosContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen bg-gray-50 p-3 sm:p-6">
       <div className="max-w-7xl mx-auto">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">
@@ -1557,10 +1580,10 @@ export default function PedidosContent() {
         {/* Abas */}
         <div className="mb-6">
           <div className="border-b border-gray-200">
-            <nav className="-mb-px flex space-x-8">
+            <nav className="-mb-px flex gap-4 overflow-x-auto sm:gap-8">
               <button
                 onClick={() => setActiveTab("pedidos")}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
+                className={`whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm ${
                   activeTab === "pedidos"
                     ? "border-blue-500 text-blue-600"
                     : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-0"
@@ -1573,7 +1596,7 @@ export default function PedidosContent() {
               </button>
               <button
                 onClick={() => setActiveTab("pre-pedidos")}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
+                className={`whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm ${
                   activeTab === "pre-pedidos"
                     ? "border-blue-500 text-blue-600"
                     : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-0"
@@ -1590,7 +1613,7 @@ export default function PedidosContent() {
         </div>
 
         {/* Barra de ferramentas */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-3 sm:p-4 mb-6">
           <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
             <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
               <div className="relative flex-1 sm:flex-none">
@@ -1655,9 +1678,9 @@ export default function PedidosContent() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
+                <div className="overflow-visible lg:overflow-x-auto">
+                  <table className="block min-w-full divide-y divide-gray-200 lg:table">
+                    <thead className="hidden bg-gray-50 lg:table-header-group">
                       <tr>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           Pedido
@@ -1685,24 +1708,36 @@ export default function PedidosContent() {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
+                    <tbody className="block divide-y-0 bg-white p-3 lg:table-row-group lg:divide-y lg:p-0">
                       {currentPedidos.map((pedido) => (
-                        <tr key={pedido.id} className="hover:bg-gray-50">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        <tr
+                          key={pedido.id}
+                          className="mb-3 block rounded-lg border border-gray-200 bg-white p-3 shadow-sm lg:mb-0 lg:table-row lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+                        >
+                          <ResponsiveTableCell
+                            label="Pedido"
+                            valueClassName="font-medium text-gray-900 lg:whitespace-nowrap"
+                          >
                             {pedido.id.slice(-8)}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell
+                            label="Cliente"
+                            valueClassName="text-gray-900"
+                          >
                             {pedido.cliente?.razao_social ||
                               pedido.cliente?.nome_fantasia ||
                               `${pedido.cliente?.nome || ""} ${
                                 pedido.cliente?.sobrenome || ""
                               }`.trim() ||
                               "Cliente não encontrado"}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell
+                            label="Total"
+                            valueClassName="text-gray-900 lg:whitespace-nowrap"
+                          >
                             R$ {pedido.total.toFixed(2)}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell label="Status">
                             <span
                               className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                                 pedido.status === "pago" ||
@@ -1743,27 +1778,36 @@ export default function PedidosContent() {
                                                   ? "Estornado"
                                                   : pedido.status}
                             </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell
+                            label="Horário"
+                            valueClassName="text-gray-900 lg:whitespace-nowrap"
+                          >
                             {formatBrasiliaTime(pedido.created_at)}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {formatBrasiliaDate(pedido.data_pedido )}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell
+                            label="Data"
+                            valueClassName="text-gray-900 lg:whitespace-nowrap"
+                          >
+                            {formatBrasiliaDate(pedido.data_pedido)}
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell label="NF-e">
                             {/* Passar status como string vazia se for undefined */}
                             <NFeStatusBadge
                               status={pedido.nfe_status || "pending"}
                             />
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell
+                            label="Ações"
+                            valueClassName="flex flex-wrap justify-end gap-2 lg:justify-start"
+                          >
                             {/* Botão de visualização para pedidos do E-commerce */}
                             {pedido.origem_pedido === "ecommerce" && (
                               <button
                                 onClick={() =>
                                   setPedidoParaVisualizar(pedido.id)
                                 }
-                                className="text-blue-600 hover:text-blue-900"
+                                className="rounded-md p-2 text-blue-600 hover:bg-blue-50 hover:text-blue-900 lg:p-0 lg:hover:bg-transparent"
                                 title="Visualizar Pedido (E-commerce)"
                               >
                                 <Eye className="h-4 w-4" />
@@ -1797,7 +1841,7 @@ export default function PedidosContent() {
                                     fetchPrePedido();
                                   }
                                 }}
-                                className="text-blue-600 hover:text-blue-900"
+                                className="rounded-md p-2 text-blue-600 hover:bg-blue-50 hover:text-blue-900 lg:p-0 lg:hover:bg-transparent"
                                 title="Visualizar Pré-Pedido (Dashboard)"
                               >
                                 <Eye className="h-4 w-4" />
@@ -1818,7 +1862,7 @@ export default function PedidosContent() {
                                     );
                                   }
                                 }}
-                                className="text-blue-600 hover:text-blue-900"
+                                className="rounded-md p-2 text-blue-600 hover:bg-blue-50 hover:text-blue-900 lg:p-0 lg:hover:bg-transparent"
                                 title="Visualizar"
                               >
                                 <Eye className="h-4 w-4" />
@@ -1827,14 +1871,14 @@ export default function PedidosContent() {
 
                             <button
                               onClick={() => handleAcoesPosVenda(pedido)}
-                              className="text-orange-600 hover:text-orange-900"
+                              className="rounded-md p-2 text-orange-600 hover:bg-orange-50 hover:text-orange-900 lg:p-0 lg:hover:bg-transparent"
                               title="Ações Pós-Venda"
                             >
                               <RefreshCw className="h-4 w-4" />
                             </button>
                             <button
                               onClick={() => handleDownloadPedidoPDF(pedido)}
-                              className="text-green-600 hover:text-green-900"
+                              className="rounded-md p-2 text-green-600 hover:bg-green-50 hover:text-green-900 lg:p-0 lg:hover:bg-transparent"
                               title="Baixar PDF do Pedido"
                             >
                               <Download className="h-4 w-4" />
@@ -1843,7 +1887,7 @@ export default function PedidosContent() {
                             {pedido.nfe_status === "pendente" && (
                               <button
                                 onClick={() => handleEmitirNFe(pedido)}
-                                className="text-indigo-600 hover:text-indigo-900"
+                                className="rounded-md p-2 text-indigo-600 hover:bg-indigo-50 hover:text-indigo-900 lg:p-0 lg:hover:bg-transparent"
                                 disabled={nfeLoading}
                                 title="Emitir NF"
                               >
@@ -1858,7 +1902,7 @@ export default function PedidosContent() {
                             {pedido.nfe_status === "autorizada" && (
                               <button
                                 onClick={() => handleDownloadNFe(pedido)}
-                                className="text-green-600 hover:text-green-900"
+                                className="rounded-md p-2 text-green-600 hover:bg-green-50 hover:text-green-900 lg:p-0 lg:hover:bg-transparent"
                                 disabled={nfeLoading}
                                 title="Baixar DANFE"
                               >
@@ -1873,7 +1917,7 @@ export default function PedidosContent() {
                             {pedido.nfe_status === "rejeitada" && (
                               <button
                                 onClick={() => handleEmitirNFe(pedido)}
-                                className="text-orange-600 hover:text-orange-900"
+                                className="rounded-md p-2 text-orange-600 hover:bg-orange-50 hover:text-orange-900 lg:p-0 lg:hover:bg-transparent"
                                 title="Reemitir NF (rejeitada)"
                               >
                                 <RefreshCw className="h-4 w-4" />
@@ -1883,13 +1927,13 @@ export default function PedidosContent() {
                             {pedido.nfe_status === "cancelada" && (
                               <button
                                 onClick={() => handleEmitirNFe(pedido)}
-                                className="text-blue-600 hover:text-blue-900"
+                                className="rounded-md p-2 text-blue-600 hover:bg-blue-50 hover:text-blue-900 lg:p-0 lg:hover:bg-transparent"
                                 title="Nova emissão (cancelada)"
                               >
                                 <FileText className="h-4 w-4" />
                               </button>
                             )}
-                          </td>
+                          </ResponsiveTableCell>
                         </tr>
                       ))}
                     </tbody>
@@ -1951,9 +1995,9 @@ export default function PedidosContent() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
+                <div className="overflow-visible lg:overflow-x-auto">
+                  <table className="block min-w-full divide-y divide-gray-200 lg:table">
+                    <thead className="hidden bg-gray-50 lg:table-header-group">
                       <tr>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           Pré-Pedido
@@ -1978,22 +2022,37 @@ export default function PedidosContent() {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
+                    <tbody className="block divide-y-0 bg-white p-3 lg:table-row-group lg:divide-y lg:p-0">
                       {currentPrePedidos.map((prePedido) => (
-                        <tr key={prePedido.id} className="hover:bg-gray-50">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        <tr
+                          key={prePedido.id}
+                          className="mb-3 block rounded-lg border border-gray-200 bg-white p-3 shadow-sm lg:mb-0 lg:table-row lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+                        >
+                          <ResponsiveTableCell
+                            label="Pré-Pedido"
+                            valueClassName="font-medium text-gray-900 lg:whitespace-nowrap"
+                          >
                             {prePedido.id.slice(-8)}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell
+                            label="Cliente"
+                            valueClassName="text-gray-900"
+                          >
                             {getClienteName(prePedido.cliente)}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell
+                            label="Documento"
+                            valueClassName="text-gray-500 lg:whitespace-nowrap"
+                          >
                             {getClienteDocument(prePedido.cliente)}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell
+                            label="Total"
+                            valueClassName="text-gray-900 lg:whitespace-nowrap"
+                          >
                             R$ {prePedido.total.toFixed(2)}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell label="Status">
                             <span
                               className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(
                                 prePedido.status,
@@ -2004,22 +2063,32 @@ export default function PedidosContent() {
                                 prePedido.tipo_cancelamento,
                               )}
                             </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell
+                            label="Data"
+                            valueClassName="text-gray-900 lg:whitespace-nowrap"
+                          >
                             {new Date(prePedido.created_at).toLocaleDateString(
                               "pt-BR",
                             )}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell
+                            label="Ações"
+                            valueClassName="flex flex-wrap justify-end gap-2 lg:justify-start"
+                          >
                             <button
                               onClick={() => handleViewPrePedido(prePedido)}
-                              className="text-blue-600 hover:text-blue-900"
+                              className="rounded-md p-2 text-blue-600 hover:bg-blue-50 hover:text-blue-900 lg:p-0 lg:hover:bg-transparent"
+                              aria-label="Visualizar pré-pedido"
+                              title="Visualizar pré-pedido"
                             >
                               <Eye className="h-4 w-4" />
                             </button>
                             <button
                               onClick={() => handleDownloadPDF(prePedido)}
-                              className="text-green-600 hover:text-green-900"
+                              className="rounded-md p-2 text-green-600 hover:bg-green-50 hover:text-green-900 lg:p-0 lg:hover:bg-transparent"
+                              aria-label="Baixar PDF do pré-pedido"
+                              title="Baixar PDF do pré-pedido"
                             >
                               <Download className="h-4 w-4" />
                             </button>
@@ -2028,7 +2097,7 @@ export default function PedidosContent() {
                                 onClick={() =>
                                   handleConfirmPrePedido(prePedido)
                                 }
-                                className="text-purple-600 hover:text-purple-900"
+                                className="rounded-md p-2 text-purple-600 hover:bg-purple-50 hover:text-purple-900 lg:p-0 lg:hover:bg-transparent"
                               >
                                 Confirmar
                               </button>
@@ -2039,7 +2108,9 @@ export default function PedidosContent() {
                                   onClick={() =>
                                     handleEditarPrePedido(prePedido)
                                   }
-                                  className="text-yellow-600 hover:text-yellow-900"
+                                  className="rounded-md p-2 text-yellow-600 hover:bg-yellow-50 hover:text-yellow-900 lg:p-0 lg:hover:bg-transparent"
+                                  aria-label="Editar pré-pedido"
+                                  title="Editar pré-pedido"
                                 >
                                   <Edit className="h-4 w-4" />
                                 </button>
@@ -2047,13 +2118,15 @@ export default function PedidosContent() {
                                   onClick={() =>
                                     handleCancelPrePedido(prePedido)
                                   }
-                                  className="text-red-600 hover:text-red-900"
+                                  className="rounded-md p-2 text-red-600 hover:bg-red-50 hover:text-red-900 lg:p-0 lg:hover:bg-transparent"
+                                  aria-label="Cancelar pré-pedido"
+                                  title="Cancelar pré-pedido"
                                 >
                                   <X className="h-4 w-4" />
                                 </button>
                               </>
                             )}
-                          </td>
+                          </ResponsiveTableCell>
                         </tr>
                       ))}
                     </tbody>

@@ -15,7 +15,6 @@ export default function MercadoLivreConfig() {
     redirectUri: '',
     baseUrl: '',
     appId: '',
-    clientSecret: ''
   });
   
   const [isSaving, setIsSaving] = useState(false);
@@ -28,7 +27,6 @@ export default function MercadoLivreConfig() {
         redirectUri: config.redirectUri || '',
         baseUrl: config.baseUrl || '',
         appId: config.appId || '',
-        clientSecret: config.clientSecret || ''
       });
     }
   }, [config, isLoading]);
@@ -72,7 +70,6 @@ export default function MercadoLivreConfig() {
       redirectUri: process.env.NEXT_PUBLIC_MERCADO_LIVRE_REDIRECT_URI || '',
       baseUrl: process.env.NEXTAUTH_URL || '',
       appId: process.env.NEXT_PUBLIC_MERCADO_LIVRE_APP_ID || '',
-      clientSecret: process.env.NEXT_PUBLIC_MERCADO_LIVRE_CLIENT_SECRET || ''
     });
     clearError();
   };
@@ -162,24 +159,11 @@ export default function MercadoLivreConfig() {
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Client Secret
-              </label>
-              <input
-                type="password"
-                value={formData.clientSecret}
-                onChange={(e) => setFormData({ ...formData, clientSecret: e.target.value })}
-                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                required
-              />
-            </div>
-
-            <div className="flex gap-4 pt-4">
+            <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:gap-4">
               <button
                 type="submit"
                 disabled={isSaving}
-                className="flex items-center bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white px-6 py-3 rounded-lg font-medium"
+                className="flex min-h-11 w-full items-center justify-center bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 disabled:bg-gray-400 sm:w-auto"
               >
                 <Save className="h-5 w-5 mr-2" />
                 {isSaving ? 'Salvando...' : 'Salvar Configuração'}
@@ -188,7 +172,7 @@ export default function MercadoLivreConfig() {
               <button
                 type="button"
                 onClick={handleReset}
-                className="flex items-center bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-medium"
+                className="flex min-h-11 w-full items-center justify-center bg-gray-500 px-6 py-3 font-medium text-white hover:bg-gray-600 sm:w-auto"
               >
                 <RotateCcw className="h-5 w-5 mr-2" />
                 Restaurar Padrão
@@ -231,7 +215,7 @@ export default function MercadoLivreConfig() {
                 <p><strong>Base:</strong> {formData.baseUrl || 'Não configurado'}</p>
                 <p><strong>Redirecionamento:</strong> {formData.redirectUri || 'Não configurado'}</p>
                 <p><strong>App ID:</strong> {formData.appId ? 'Configurado' : 'Não configurado'}</p>
-                <p><strong>Client Secret:</strong> {formData.clientSecret ? 'Configurado' : 'Não configurado'}</p>
+                <p><strong>Client Secret:</strong> definido apenas no servidor</p>
               </div>
             </div>
           </div>

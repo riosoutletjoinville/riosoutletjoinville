@@ -330,7 +330,7 @@ export default function MarcasContent() {
 
   return (
     <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold">Marcas</h1>
           <p className="text-gray-600 mt-1">
@@ -488,7 +488,67 @@ export default function MarcasContent() {
 
       {/* Tabela com imagem */}
       <div className="bg-white rounded-lg shadow-md overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="space-y-3 p-4 xl:hidden">
+          {marcas.map((marca) => (
+            <article
+              key={marca.id}
+              className="space-y-3 rounded-lg border border-gray-200 p-4"
+            >
+              <div className="flex items-start gap-3">
+                {marca.logo_url ? (
+                  <img
+                    src={marca.logo_url}
+                    alt=""
+                    className="h-12 w-12 shrink-0 object-contain"
+                  />
+                ) : (
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-gray-100">
+                    <ImageIcon className="text-gray-400" size={18} />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <h3 className="break-words font-medium text-gray-900">
+                    {marca.nome}
+                  </h3>
+                  <p className="break-all font-mono text-sm text-gray-600">
+                    {marca.slug || "—"}
+                  </p>
+                </div>
+              </div>
+              <p className="text-sm text-gray-500">
+                Criado em:{" "}
+                {new Date(marca.created_at).toLocaleDateString("pt-BR")}
+              </p>
+              <div className="flex justify-end gap-2 border-t pt-3">
+                <button
+                  onClick={() => {
+                    setEditingMarca(marca);
+                    setFormData({
+                      nome: marca.nome,
+                      slug: marca.slug,
+                      logo_url: marca.logo_url || "",
+                    });
+                    setShowForm(true);
+                  }}
+                  className="flex h-10 w-10 items-center justify-center rounded text-blue-600 hover:bg-blue-50 hover:text-blue-800"
+                  title="Editar"
+                  aria-label={`Editar marca ${marca.nome}`}
+                >
+                  <Edit size={18} />
+                </button>
+                <button
+                  onClick={() => handleDelete(marca.id)}
+                  className="flex h-10 w-10 items-center justify-center rounded text-red-600 hover:bg-red-50 hover:text-red-800"
+                  title="Excluir"
+                  aria-label={`Excluir marca ${marca.nome}`}
+                >
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto xl:block">
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>

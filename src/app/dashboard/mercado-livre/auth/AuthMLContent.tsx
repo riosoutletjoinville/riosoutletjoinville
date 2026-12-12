@@ -28,6 +28,8 @@ export default function AuthMLContent() {
 
   // Verificar autenticação e conexão
   useEffect(() => {
+    localStorage.removeItem("ml_config");
+
     const checkAuthAndConnection = async () => {
       setIsLoading(true);
 
@@ -42,14 +44,11 @@ export default function AuthMLContent() {
 
       setUser(session.user);
 
-      // Verificar conexão com ML
-      const connected = await mercadoLivreService.isUserConnected(supabase);
-      setIsConnected(connected);
-
-      if (connected) {
-        const info = await mercadoLivreService.getConnectionInfo(supabase);
-        setConnectionInfo(info);
-      }
+      const response = await fetch("/api/mercadolibre/connection");
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Falha ao verificar conexão");
+      setIsConnected(result.isConnected);
+      setConnectionInfo(result.connectionInfo);
 
       setIsLoading(false);
     };
@@ -81,6 +80,18 @@ export default function AuthMLContent() {
         case "internal_error":
           setError("Erro interno ao processar a conexão");
           break;
+        case "invalid_state":
+          setError("A validação da conexão expirou. Tente conectar novamente.");
+          break;
+        case "unauthorized":
+          setError("Somente um administrador pode gerenciar esta integração.");
+          break;
+        case "session_missing":
+          setError("Sua sessão expirou. Entre novamente e tente conectar.");
+          break;
+        case "config_error":
+          setError("Configuração do Mercado Livre incompleta no servidor.");
+          break;
         default:
           setError("Erro desconhecido na conexão");
       }
@@ -110,13 +121,11 @@ export default function AuthMLContent() {
     }
 
     try {
-      const connected = await mercadoLivreService.isUserConnected();
-      setIsConnected(connected);
-
-      if (connected) {
-        const info = await mercadoLivreService.getConnectionInfo();
-        setConnectionInfo(info);
-      }
+      const response = await fetch("/api/mercadolibre/connection");
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Falha ao verificar conexão");
+      setIsConnected(result.isConnected);
+      setConnectionInfo(result.connectionInfo);
     } catch (err) {
       console.error("Erro ao verificar status da conexão:", err);
     }
@@ -137,40 +146,26 @@ export default function AuthMLContent() {
       return;
     }
 
-    const state = Math.random().toString(36).substring(2, 15);
-
-    // Salvar state
-    localStorage.setItem("ml_auth_state", state);
-    document.cookie = `ml_auth_state=${state}; path=/; max-age=300; SameSite=Lax`;
-
-    const authUrl = `https://auth.mercadolivre.com.br/authorization?response_type=code&client_id=${config.appId}&redirect_uri=${encodeURIComponent(config.redirectUri)}&scope=offline_access%20read%20write&state=${state}`;
-
-    console.log("Redirecionando para:", authUrl);
-    window.location.href = authUrl;
+    window.location.assign("/api/mercadolibre/connect");
   };
 
   const handleDisconnect = async () => {
     if (!user) return;
 
     try {
-      const { error: disconnectError } = await supabase
-        .from("mercado_livre_tokens")
-        .delete()
-        .eq("user_id", user.id);
+      const response = await fetch("/api/mercadolibre/connection", {
+        method: "DELETE",
+      });
+      const result = await response.json();
 
       localStorage.removeItem("ml_auth_state");
       localStorage.removeItem("ml_config");
 
-      if (disconnectError) {
-        console.error("Erro ao desconectar:", disconnectError);
-        setError("Erro ao desconectar: " + disconnectError.message);
-      } else {
-        console.log("Desconectado do Mercado Livre");
-        setIsConnected(false);
-        setConnectionInfo(null);
-        setError("");
-        setSuccessMessage(""); // Limpar mensagem de sucesso
-      }
+      if (!response.ok) throw new Error(result.error || "Falha ao desconectar");
+      setIsConnected(false);
+      setConnectionInfo(null);
+      setError("");
+      setSuccessMessage("");
     } catch (err) {
       console.error("Erro ao desconectar:", err);
       setError(

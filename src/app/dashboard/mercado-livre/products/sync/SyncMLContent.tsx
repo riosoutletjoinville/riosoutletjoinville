@@ -686,7 +686,129 @@ export default function SyncMLContent() {
         )}
 
         <div className="bg-white rounded-lg shadow-md overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="space-y-3 p-4 xl:hidden">
+            {currentProducts.map((product) => (
+              <article
+                key={product.id}
+                className="space-y-3 rounded-lg border border-gray-200 p-4"
+              >
+                <div className="flex items-start gap-3">
+                  {product.imagem_principal ? (
+                    <img
+                      src={product.imagem_principal}
+                      alt=""
+                      className="h-14 w-14 shrink-0 rounded object-cover"
+                      onError={(e) => {
+                        e.currentTarget.src = "/placeholder-image.png";
+                      }}
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded bg-gray-100 text-center text-xs text-gray-400">
+                      Sem imagem
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <h3 className="break-words font-medium text-gray-900">
+                      {product.titulo}
+                    </h3>
+                    <p className="break-words text-xs text-gray-500">
+                      {product.modelo_prod || "Sem modelo"}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      product.ml_status === "active"
+                        ? "bg-green-100 text-green-800"
+                        : product.ml_status === "paused"
+                          ? "bg-yellow-100 text-yellow-800"
+                          : "bg-gray-100 text-gray-800"
+                    }`}
+                  >
+                    {product.ml_status === "active"
+                      ? "Ativo"
+                      : product.ml_status === "paused"
+                        ? "Pausado"
+                        : product.ml_status || "Não publicado"}
+                  </span>
+                </div>
+
+                <dl className="grid grid-cols-2 gap-3 border-t pt-3 text-sm">
+                  <div>
+                    <dt className="text-gray-500">Preço</dt>
+                    <dd className="font-medium text-gray-900">
+                      R$ {product.preco.toFixed(2)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-gray-500">Estoque</dt>
+                    <dd className="text-gray-900">{product.estoque}</dd>
+                  </div>
+                </dl>
+
+                <label className="flex min-h-11 items-center justify-between gap-3 border-t pt-3 text-sm text-gray-700">
+                  Publicar no Mercado Livre
+                  <input
+                    type="checkbox"
+                    checked={product.publicar_ml || false}
+                    onChange={(e) =>
+                      togglePublish(product.id, e.target.checked)
+                    }
+                    className="h-5 w-5 shrink-0 accent-blue-600"
+                  />
+                </label>
+
+                <div className="flex flex-col gap-2 border-t pt-3">
+                  <button
+                    onClick={() => syncProduct(product.id)}
+                    disabled={
+                      !product.publicar_ml ||
+                      !product.ativo ||
+                      syncing.includes(product.id)
+                    }
+                    className="inline-flex min-h-11 items-center justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                  >
+                    {syncing.includes(product.id) ? (
+                      <>
+                        <svg
+                          className="mr-2 h-4 w-4 animate-spin text-white"
+                          xmlns="http://www.w3.org/2000/svg"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <circle
+                            className="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                          />
+                          <path
+                            className="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          />
+                        </svg>
+                        Sincronizando
+                      </>
+                    ) : (
+                      "Sincronizar"
+                    )}
+                  </button>
+                  {product.ml_item_id && (
+                    <MLButtonsProductActions
+                      productId={product.id}
+                      mlStatus={product.ml_status}
+                      mlItemId={product.ml_item_id}
+                      onStatusChange={refreshProducts}
+                    />
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto xl:block">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>

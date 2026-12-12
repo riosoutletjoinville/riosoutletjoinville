@@ -95,22 +95,21 @@ export default function HeroCarousel({ banners = [] }: HeroCarouselProps) {
               priority={index === 0}
             />
             <div className="absolute inset-0 flex items-center justify-center">
-              {/* Overlay sutil */}
-              <div className="absolute inset-0 bg-black/10"></div>
+              <div className="absolute inset-0 bg-black/10 dark:bg-black/40"></div>
 
-              <div className="relative text-center text-black z-10">
-                <h2 className="text-4xl md:text-7xl font-bold mb-4 drop-shadow-[0_4px_12px_rgba(255,255,255,0.8)]">
+              <div className="relative text-center text-foreground z-10">
+                <h2 className="text-4xl md:text-7xl font-bold mb-4 drop-shadow-[0_4px_12px_rgba(255,255,255,0.8)] dark:drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]">
                   {slide.titulo}
                 </h2>
                 {slide.subtitulo && (
-                  <p className="text-2xl md:text-5xl mb-6 drop-shadow-[0_4px_8px_rgba(255,255,255,0.8)]">
+                  <p className="text-2xl md:text-5xl mb-6 drop-shadow-[0_4px_8px_rgba(255,255,255,0.8)] dark:drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)]">
                     {slide.subtitulo}
                   </p>
                 )}
                 {slide.texto_botao && (
                   <Link
                     href={slide.link || "#"}
-                    className="inline-block text-4xl bg-white text-black px-6 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors shadow-2xl"
+                    className="inline-block text-4xl bg-card text-card-foreground px-6 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors shadow-2xl"
                   >
                     {slide.texto_botao}
                   </Link>

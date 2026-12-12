@@ -92,7 +92,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
 
   const { data: produto } = await supabase
-    .from("produtos")
+    .from("catalogo_produtos")
     .select("titulo, descricao")
     .eq("slug", slug)
     .single();
@@ -115,7 +115,7 @@ export default async function ProdutoPage({ params }: Props) {
   const { slug } = await params;
 
   const { data: produto } = await supabase
-    .from("produtos")
+    .from("catalogo_produtos")
     .select(
       `
       *,
@@ -152,10 +152,13 @@ export default async function ProdutoPage({ params }: Props) {
 
   // Cast para o tipo Produto
   const produtoTyped = produto as unknown as Produto;
+  const temEstoqueDisponivel =
+    produtoTyped.estoque > 0 ||
+    produtoTyped.variacoes?.some((variacao) => variacao.estoque > 0) === true;
 
   // Buscar produtos relacionados da mesma categoria
   const { data: relacionados } = await supabase
-    .from("produtos")
+    .from("catalogo_produtos")
     .select(
       `
       id,
@@ -337,19 +340,19 @@ export default async function ProdutoPage({ params }: Props) {
                 <div className="mb-6">
                   <span
                     className={`inline-flex items-center px-3 py-1 rounded-full text-sm ${
-                      produtoTyped.estoque > 0
+                      temEstoqueDisponivel
                         ? "bg-green-100 text-green-800"
                         : "bg-red-100 text-red-800"
                     }`}
                   >
-                    {produtoTyped.estoque > 0
+                    {temEstoqueDisponivel
                       ? "Em estoque"
                       : "Fora de estoque"}
                   </span>
                 </div>
 
                 {/* Botão de compra */}
-                {produtoTyped.estoque > 0 && (
+                {temEstoqueDisponivel && (
                   <AddToCartButton produto={produtoTyped} />
                 )}
               </div>

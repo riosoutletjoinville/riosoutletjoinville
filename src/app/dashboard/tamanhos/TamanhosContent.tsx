@@ -123,7 +123,7 @@ export default function TamanhosContent() {
 
   return (
     <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-3xl font-bold">Tamanhos</h1>
         <button
           onClick={() => setShowForm(true)}
@@ -201,7 +201,43 @@ export default function TamanhosContent() {
 
       {/* Tabela */}
       <div className="bg-white rounded-lg shadow-md overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="space-y-3 p-4 xl:hidden">
+          {currentItems.map((tamanho) => (
+            <article
+              key={tamanho.id}
+              className="space-y-3 rounded-lg border border-gray-200 p-4"
+            >
+              <h3 className="font-medium text-gray-900">{tamanho.nome}</h3>
+              <p className="text-sm text-gray-500">
+                Criado em:{" "}
+                {new Date(tamanho.created_at).toLocaleDateString("pt-BR")}
+              </p>
+              <div className="flex justify-end gap-2 border-t pt-3">
+                <button
+                  onClick={() => {
+                    setEditingTamanho(tamanho);
+                    setFormData({ nome: tamanho.nome });
+                    setShowForm(true);
+                  }}
+                  className="flex h-10 w-10 items-center justify-center rounded text-blue-600 hover:bg-blue-50 hover:text-blue-800"
+                  title="Editar"
+                  aria-label={`Editar tamanho ${tamanho.nome}`}
+                >
+                  <Edit size={18} />
+                </button>
+                <button
+                  onClick={() => handleDelete(tamanho.id)}
+                  className="flex h-10 w-10 items-center justify-center rounded text-red-600 hover:bg-red-50 hover:text-red-800"
+                  title="Excluir"
+                  aria-label={`Excluir tamanho ${tamanho.nome}`}
+                >
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto xl:block">
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
@@ -285,13 +321,13 @@ export default function TamanhosContent() {
 
         {/* Paginação */}
         {totalPages > 1 && (
-          <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-            <div className="flex items-center justify-between">
+          <div className="border-t border-gray-200 bg-gray-50 px-4 py-4 sm:px-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm text-gray-700">
                 Mostrando {startIndex + 1} a {Math.min(startIndex + itemsPerPage, filteredTamanhos.length)} de {filteredTamanhos.length} resultados
               </div>
               
-              <div className="flex items-center space-x-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                   disabled={currentPage === 1}

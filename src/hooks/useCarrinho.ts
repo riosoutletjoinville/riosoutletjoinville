@@ -114,7 +114,7 @@ export function useCarrinho() {
     try {
       // Buscar produto com variações
       const { data: produto, error } = await supabase
-        .from("produtos")
+        .from("catalogo_produtos")
         .select(`
           id,
           estoque,

@@ -5,6 +5,32 @@ import path from "path";
 const nextConfig: NextConfig = {
   images: {
     unoptimized: false,
+    localPatterns: [
+      {
+        pathname: "/api/image-proxy",
+        search: "",
+      },
+      {
+        pathname: "/logomarca/**",
+        search: "",
+      },
+      {
+        pathname: "/logomarca.jpg",
+        search: "",
+      },
+      {
+        pathname: "/logomarca.png",
+        search: "",
+      },
+      {
+        pathname: "/logo-ajs.png",
+        search: "",
+      },
+      {
+        pathname: "/images/pagamentos/**",
+        search: "",
+      },
+    ],
     remotePatterns: [
       {
         protocol: "https",
@@ -43,9 +69,6 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_MERCADO_LIVRE_APP_ID: process.env.MERCADO_LIVRE_APP_ID,
     NEXT_PUBLIC_MERCADO_LIVRE_REDIRECT_URI:
       process.env.MERCADO_LIVRE_REDIRECT_URI,
-    NFE_AUTO_ENABLED: process.env.NFE_AUTO_ENABLED,
-    NFE_AUTO_INTERVAL_MINUTES: process.env.NFE_AUTO_INTERVAL_MINUTES,
-    CRON_SECRET: process.env.CRON_SECRET,
     NEXT_PUBLIC_NFE_AMBIENTE: process.env.NFE_AMBIENTE || "homologacao",
   },
   outputFileTracingRoot: path.join(__dirname, "./"),
@@ -78,20 +101,6 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      {
-        source: "/api/:path*",
-        headers: [
-          { key: "Access-Control-Allow-Origin", value: "*" },
-          {
-            key: "Access-Control-Allow-Methods",
-            value: "GET, POST, PUT, DELETE, OPTIONS",
-          },
-          {
-            key: "Access-Control-Allow-Headers",
-            value: "Content-Type, Authorization",
-          },
-        ],
-      },
       // headers de cache como itens SEPARADOS no array
       {
         source: "/_next/static/:path*",

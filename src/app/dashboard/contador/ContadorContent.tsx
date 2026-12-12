@@ -233,7 +233,7 @@ export default function ContadorContent() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
+      <div className="sticky top-16 z-10 border-b border-gray-200 bg-white lg:top-0">
         <div className="px-6 py-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -244,7 +244,7 @@ export default function ContadorContent() {
                 Visão completa das informações fiscais e financeiras
               </p>
             </div>
-            <div className="flex items-center space-x-4 mt-4 sm:mt-0">
+            <div className="mt-4 flex flex-col items-stretch gap-3 sm:mt-0 sm:flex-row sm:items-center sm:space-x-4">
               <DateRangePicker
                 startDate={dateRange.startDate}
                 endDate={dateRange.endDate}
@@ -253,7 +253,7 @@ export default function ContadorContent() {
               <button
                 onClick={loadContadorData}
                 disabled={refreshing}
-                className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                className="inline-flex min-h-11 items-center justify-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors sm:self-auto"
               >
                 <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? "animate-spin" : ""}`} />
                 Atualizar
@@ -262,7 +262,7 @@ export default function ContadorContent() {
           </div>
 
           {/* Abas */}
-          <div className="flex space-x-2 mt-4 border-b border-gray-200">
+          <div className="mt-4 flex flex-wrap gap-2 border-b border-gray-200">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               return (

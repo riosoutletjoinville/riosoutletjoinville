@@ -76,7 +76,7 @@ async function MarcaContent({ params, searchParams }: Props) {
 
   // Buscar produtos da marca com filtros
   let query = supabase
-    .from("produtos")
+    .from("catalogo_produtos")
     .select(
       `
       id,
@@ -151,7 +151,7 @@ async function MarcaContent({ params, searchParams }: Props) {
 
   // Calcular faixa de preço dos produtos desta marca
   const { data: priceRangeData } = await supabase
-    .from("produtos")
+    .from("catalogo_produtos")
     .select("preco")
     .eq("marca_id", marca.id)
     .eq("ativo", true)
@@ -166,7 +166,7 @@ async function MarcaContent({ params, searchParams }: Props) {
 
   // Buscar cores disponíveis para esta marca
   const { data: produtosDaMarca } = await supabase
-    .from("produtos")
+    .from("catalogo_produtos")
     .select("id")
     .eq("marca_id", marca.id)
     .eq("ativo", true)

@@ -28,7 +28,7 @@ import {
 
 // Skeleton para carregamento
 const FinanceiroSkeleton = () => (
-  <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-6">
+  <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
     <div className="mb-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -567,12 +567,12 @@ export default function FinancePage() {
     const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
     return (
-      <div className="flex items-center justify-between px-6 py-4 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
+      <div className="flex flex-col gap-3 border-t border-gray-200 bg-white px-4 py-4 dark:border-gray-700 dark:bg-gray-800 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="text-sm text-gray-700 dark:text-gray-300">
           Mostrando {startItem} a {endItem} de {totalItems} registros
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={itemsPerPage}
             onChange={(e) => {
@@ -768,7 +768,7 @@ export default function FinancePage() {
       {/* Tabs */}
       <div className="mb-6">
         <div className="border-b border-gray-200 dark:border-gray-700">
-          <nav className="-mb-px flex space-x-8">
+          <nav className="-mb-px flex flex-wrap gap-x-8">
             <button
               onClick={() => setActiveTab("movimentos")}
               className={`py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
@@ -798,7 +798,7 @@ export default function FinancePage() {
         <>
           {/* Filtros */}
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6 mb-6">
-            <div className="flex flex-col lg:flex-row gap-4">
+            <div className="flex flex-col gap-4 lg:flex-row">
               <div className="flex-1 relative">
                 <Search
                   className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
@@ -817,7 +817,7 @@ export default function FinancePage() {
                   className="pl-10 pr-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg w-full bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
-              <div className="flex gap-4">
+              <div className="flex flex-wrap gap-3 sm:gap-4">
                 <select
                   value={filtroTipo}
                   onChange={(e) => {
@@ -847,6 +847,105 @@ export default function FinancePage() {
 
           {/* Tabela de Movimentos */}
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden animate-slide-up">
+            {movimentos.length > 0 ? (
+              <div className="space-y-3 p-4 xl:hidden">
+                {movimentos.map((movimento) => (
+                  <article
+                    key={movimento.id}
+                    className="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-gray-700"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="break-words font-medium text-gray-900 dark:text-white">
+                          {movimento.descricao}
+                        </p>
+                        {movimento.pedido_id && (
+                          <p className="mt-1 break-all text-xs text-gray-500 dark:text-gray-400">
+                            Pedido: {movimento.pedido_id}
+                          </p>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
+                          movimento.tipo_movimento === "entrada"
+                            ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
+                            : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"
+                        }`}
+                      >
+                        {movimento.tipo_movimento === "entrada"
+                          ? "Entrada"
+                          : "Saída"}
+                      </span>
+                    </div>
+
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                      <div>
+                        <dt className="text-gray-500 dark:text-gray-400">
+                          Data
+                        </dt>
+                        <dd className="text-gray-900 dark:text-gray-100">
+                          {formatDate(movimento.data_movimento)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-gray-500 dark:text-gray-400">
+                          Categoria
+                        </dt>
+                        <dd className="break-words text-gray-900 dark:text-gray-100">
+                          {movimento.categoria}
+                        </dd>
+                      </div>
+                      <div className="col-span-2">
+                        <dt className="text-gray-500 dark:text-gray-400">
+                          Valor
+                        </dt>
+                        <dd
+                          className={`font-semibold ${
+                            movimento.tipo_movimento === "entrada"
+                              ? "text-green-600 dark:text-green-400"
+                              : "text-red-600 dark:text-red-400"
+                          }`}
+                        >
+                          {formatarMoeda(movimento.valor)}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <div className="flex justify-end gap-2 border-t pt-3">
+                      <button
+                        onClick={() => handleEdit(movimento)}
+                        className="flex h-10 w-10 items-center justify-center rounded-lg p-2 text-blue-600 transition-colors hover:bg-blue-50 hover:text-blue-800 dark:text-blue-400 dark:hover:bg-blue-900/20 dark:hover:text-blue-300"
+                        title="Editar movimento"
+                        aria-label="Editar movimento"
+                      >
+                        <Edit size={18} />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(movimento.id)}
+                        className="flex h-10 w-10 items-center justify-center rounded-lg p-2 text-red-600 transition-colors hover:bg-red-50 hover:text-red-800 dark:text-red-400 dark:hover:bg-red-900/20 dark:hover:text-red-300"
+                        title="Excluir movimento"
+                        aria-label="Excluir movimento"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="p-6 text-center text-gray-500 dark:text-gray-400 xl:hidden">
+                <DollarSign className="mx-auto mb-4 h-12 w-12 opacity-50" />
+                <p>Nenhum movimento encontrado</p>
+                <button
+                  onClick={handleNewMovimento}
+                  className="mt-4 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                >
+                  Criar primeiro movimento
+                </button>
+              </div>
+            )}
+
+            <div className="hidden xl:block">
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead className="bg-gray-50 dark:bg-gray-700">
@@ -954,6 +1053,7 @@ export default function FinancePage() {
                   )}
                 </tbody>
               </table>
+            </div>
             </div>
             <Pagination />
           </div>

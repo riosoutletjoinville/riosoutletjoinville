@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { getStaffActor } from "@/lib/admin-access";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +81,7 @@ export async function POST(
     console.log(`📝 Cancelando pedido ${id} - Motivo: ${motivo}`);
 
     // 6. Chamar a função RPC para cancelar o pedido
-    const { data: resultado, error: rpcError } = await supabase
+    const { data: resultado, error: rpcError } = await getAdminClient()
       .rpc('cancelar_pedido_completo', {
         p_pedido_id: id,
         p_motivo: motivo,

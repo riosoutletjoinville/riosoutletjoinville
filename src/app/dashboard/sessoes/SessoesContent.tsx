@@ -297,7 +297,7 @@ export default function SessoesContent() {
         </div>
       )}
 
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-800 flex items-center">
             <Package className="mr-3" size={32} />
@@ -366,7 +366,126 @@ export default function SessoesContent() {
 
       {/* Tabela de sessões */}
       <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="space-y-3 p-4 xl:hidden">
+          {sessoes.map((sessao, index) => {
+            const IconComponent = getSessaoIcon(sessao.slug);
+            return (
+              <article
+                key={sessao.id}
+                className={`space-y-3 rounded-lg border border-gray-200 p-4 ${
+                  !sessao.ativo ? "bg-gray-50 opacity-75" : ""
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex shrink-0 flex-col items-center">
+                    <span className="text-sm font-medium text-gray-700">
+                      {sessao.ordem}
+                    </span>
+                    <button
+                      onClick={() => handleMoveUp(index)}
+                      disabled={index === 0}
+                      className="flex h-9 w-9 items-center justify-center text-gray-500 hover:text-blue-600 disabled:opacity-30"
+                      title="Mover para cima"
+                      aria-label={`Mover ${sessao.nome} para cima`}
+                    >
+                      <ArrowUp size={18} />
+                    </button>
+                    <button
+                      onClick={() => handleMoveDown(index)}
+                      disabled={index === sessoes.length - 1}
+                      className="flex h-9 w-9 items-center justify-center text-gray-500 hover:text-blue-600 disabled:opacity-30"
+                      title="Mover para baixo"
+                      aria-label={`Mover ${sessao.nome} para baixo`}
+                    >
+                      <ArrowDown size={18} />
+                    </button>
+                  </div>
+                  <div
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
+                    style={{
+                      backgroundColor: sessao.cor_fundo,
+                      color: sessao.cor_texto,
+                    }}
+                  >
+                    {IconComponent}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="break-words font-medium text-gray-900">
+                      {sessao.nome}
+                    </h3>
+                    <p className="break-all text-sm text-gray-600">
+                      {sessao.slug}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Criado em:{" "}
+                      {new Date(sessao.created_at).toLocaleDateString("pt-BR")}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      sessao.ativo
+                        ? "bg-green-100 text-green-800"
+                        : "bg-gray-100 text-gray-800"
+                    }`}
+                  >
+                    {sessao.ativo ? "Ativo" : "Inativo"}
+                  </span>
+                </div>
+
+                <p className="break-words text-sm text-gray-600">
+                  {sessao.descricao || "—"}
+                </p>
+                <div className="flex items-center gap-2 text-sm text-gray-500">
+                  <span>Cores:</span>
+                  <span
+                    className="h-6 w-6 rounded-full border border-gray-300"
+                    style={{ backgroundColor: sessao.cor_fundo }}
+                    title="Cor de fundo"
+                  />
+                  <span
+                    className="h-6 w-6 rounded-full border border-gray-300"
+                    style={{ backgroundColor: sessao.cor_texto }}
+                    title="Cor do texto"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 border-t pt-3">
+                  <button
+                    onClick={() => handleToggleAtivo(sessao)}
+                    className={`flex h-10 w-10 items-center justify-center rounded ${
+                      sessao.ativo
+                        ? "text-orange-600 hover:bg-orange-50"
+                        : "text-green-600 hover:bg-green-50"
+                    }`}
+                    title={sessao.ativo ? "Desativar" : "Ativar"}
+                    aria-label={`${sessao.ativo ? "Desativar" : "Ativar"} ${sessao.nome}`}
+                  >
+                    {sessao.ativo ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setEditingSessao(sessao);
+                      setShowModal(true);
+                    }}
+                    className="flex h-10 w-10 items-center justify-center rounded text-blue-600 hover:bg-blue-50 hover:text-blue-800"
+                    title="Editar"
+                    aria-label={`Editar ${sessao.nome}`}
+                  >
+                    <Edit2 size={18} />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(sessao)}
+                    className="flex h-10 w-10 items-center justify-center rounded text-red-600 hover:bg-red-50 hover:text-red-800"
+                    title="Excluir"
+                    aria-label={`Excluir ${sessao.nome}`}
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+        <div className="hidden overflow-x-auto xl:block">
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>

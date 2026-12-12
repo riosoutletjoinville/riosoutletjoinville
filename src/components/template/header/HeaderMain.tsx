@@ -8,7 +8,6 @@ import { useCarrinho } from "@/hooks/useCarrinho";
 import CarrinhoModal from "@/components/ui/CarrinhoModal";
 import SearchModal from "./SearchModal";
 import MobileMenu from "@/components/ui/MobileMenu";
-import Header from ".";
 import HeaderBottom from "./HeaderBottom";
 
 export default function HeaderMain() {
@@ -21,7 +20,7 @@ export default function HeaderMain() {
       <div className="bg-white py-1 md:py-1.5">
         {" "}
         {/* Altura reduzida */}
-        <div className="container mx-auto px-4 flex items-center justify-between gap-4">
+        <div className="container mx-auto flex items-center justify-between gap-2 px-4 sm:gap-4">
           {/* Menu Mobile */}
           <div className="flex items-center gap-2 flex-shrink-0">
             <MobileMenu />
@@ -36,11 +35,12 @@ export default function HeaderMain() {
                 fill
                 className="object-contain"
                 priority
+                unoptimized
               />
             </div>
           </Link>
           {/* HeaderBottom visível apenas em desktop */}
-          <div className="hidden md:block">
+          <div className="hidden xl:block">
             <HeaderBottom />
           </div>
           {/* BOTÃO DE BUSCA - abre modal */}

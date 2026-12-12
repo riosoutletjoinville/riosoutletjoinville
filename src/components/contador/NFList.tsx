@@ -527,7 +527,92 @@ const exportToPDF = async (startDate: Date, endDate: Date) => {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="space-y-3 p-4 xl:hidden">
+              {notas.length === 0 ? (
+                <div className="py-8 text-center text-gray-500">
+                  <FileText className="mx-auto mb-3 h-12 w-12 text-gray-400" />
+                  <p>
+                    Nenhuma nota fiscal encontrada para o período selecionado.
+                  </p>
+                </div>
+              ) : (
+                notas.map((nota) => (
+                  <article
+                    key={nota.id}
+                    className="space-y-3 rounded-lg border border-gray-200 p-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm text-gray-500">
+                          NF-e {nota.numero_nf || nota.numero || "-"}
+                        </p>
+                        <h3 className="break-words font-medium text-gray-900">
+                          {nota.pedidos?.clientes?.razao_social ||
+                            nota.pedidos?.clientes?.nome ||
+                            nota.destinatario_nome ||
+                            "—"}
+                        </h3>
+                        <p className="break-all text-xs text-gray-500">
+                          {nota.pedidos?.clientes?.cnpj ||
+                            nota.pedidos?.clientes?.cpf ||
+                            nota.destinatario_cpf_cnpj ||
+                            "—"}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${getStatusColor(nota.status)}`}
+                      >
+                        {getStatusText(nota.status)}
+                      </span>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-3 border-t pt-3 text-sm">
+                      <div>
+                        <dt className="text-gray-500">Valor</dt>
+                        <dd className="font-medium text-gray-900">
+                          {new Intl.NumberFormat("pt-BR", {
+                            style: "currency",
+                            currency: "BRL",
+                          }).format(nota.valor_total || nota.pedidos?.total || 0)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-gray-500">Emissão</dt>
+                        <dd className="text-gray-700">
+                          {new Date(
+                            nota.data_emissao || nota.created_at,
+                          ).toLocaleDateString("pt-BR")}
+                        </dd>
+                      </div>
+                    </dl>
+                    {(nota.xml || nota.danfe_url) && (
+                      <div className="flex justify-end gap-3 border-t pt-3">
+                        {nota.xml && (
+                          <button
+                            onClick={() => downloadXML(nota)}
+                            className="flex h-10 w-10 items-center justify-center rounded text-blue-600 hover:bg-blue-50 hover:text-blue-900"
+                            title="Download XML"
+                            aria-label="Download XML"
+                          >
+                            <Download className="h-5 w-5" />
+                          </button>
+                        )}
+                        {nota.danfe_url && (
+                          <button
+                            onClick={() => viewDANFE(nota)}
+                            className="flex h-10 w-10 items-center justify-center rounded text-green-600 hover:bg-green-50 hover:text-green-900"
+                            title="Visualizar DANFE"
+                            aria-label="Visualizar DANFE"
+                          >
+                            <Eye className="h-5 w-5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                ))
+              )}
+            </div>
+            <div className="hidden overflow-x-auto xl:block">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
@@ -614,7 +699,7 @@ const exportToPDF = async (startDate: Date, endDate: Date) => {
 
             {/* Paginação */}
             {totalPages > 1 && (
-              <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+              <div className="flex flex-col gap-3 border-t border-gray-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div className="text-sm text-gray-700">
                   Mostrando <span className="font-medium">{((currentPage - 1) * itemsPerPage) + 1}</span> a{' '}
                   <span className="font-medium">{Math.min(currentPage * itemsPerPage, totalItems)}</span> de{' '}

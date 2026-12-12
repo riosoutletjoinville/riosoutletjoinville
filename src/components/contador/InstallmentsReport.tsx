@@ -813,7 +813,87 @@ export function InstallmentsReport({
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="space-y-3 p-4 xl:hidden">
+              {parcelas.length === 0 ? (
+                <div className="py-8 text-center text-gray-500">
+                  <CreditCard className="mx-auto mb-3 h-12 w-12 text-gray-400" />
+                  <p>Nenhuma parcela encontrada.</p>
+                </div>
+              ) : (
+                parcelas.map((parcela) => {
+                  const statusInfo = getStatusBadge(
+                    parcela.status,
+                    parcela.data_vencimento,
+                  );
+                  const StatusIcon = statusInfo.icon;
+                  return (
+                    <article
+                      key={parcela.id}
+                      className="space-y-3 rounded-lg border border-gray-200 p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-2 text-sm text-gray-600">
+                            <Calendar className="h-4 w-4 shrink-0 text-gray-400" />
+                            {new Date(
+                              parcela.data_vencimento,
+                            ).toLocaleDateString("pt-BR")}
+                          </p>
+                          <h3 className="mt-1 break-words font-medium text-gray-900">
+                            {parcela.pre_pedidos?.clientes?.razao_social ||
+                              parcela.pre_pedidos?.clientes?.nome ||
+                              "—"}
+                          </h3>
+                          <p className="break-all text-xs text-gray-500">
+                            {parcela.pre_pedidos?.clientes?.cnpj ||
+                              parcela.pre_pedidos?.clientes?.cpf ||
+                              "—"}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex shrink-0 items-center rounded-full px-2 py-1 text-xs font-semibold ${statusInfo.className}`}
+                        >
+                          <StatusIcon className="mr-1 h-3 w-3" />
+                          {statusInfo.text}
+                        </span>
+                      </div>
+                      <dl className="grid grid-cols-2 gap-3 border-t pt-3 text-sm">
+                        <div>
+                          <dt className="text-gray-500">Valor</dt>
+                          <dd className="font-medium text-gray-900">
+                            {new Intl.NumberFormat("pt-BR", {
+                              style: "currency",
+                              currency: "BRL",
+                            }).format(parcela.valor_parcela)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-gray-500">Data de pagamento</dt>
+                          <dd className="text-gray-700">
+                            {parcela.data_pagamento
+                              ? new Date(
+                                  parcela.data_pagamento,
+                                ).toLocaleDateString("pt-BR")
+                              : "—"}
+                          </dd>
+                        </div>
+                      </dl>
+                      <div className="border-t pt-3">
+                        <button
+                          onClick={() => handleExportarERP(parcela)}
+                          className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-blue-100 px-3 py-2 text-xs text-blue-700 hover:bg-blue-200"
+                          title="Exportar duplicata para ERP"
+                        >
+                          <FileText size={14} className="mr-1" />
+                          Exportar ERP
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+            <div className="hidden overflow-x-auto xl:block">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
@@ -879,7 +959,7 @@ export function InstallmentsReport({
               )}
             </div>
             {totalPages > 1 && (
-              <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+              <div className="flex flex-col gap-3 border-t border-gray-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div className="text-sm text-gray-700">
                   Mostrando {(currentPage - 1) * itemsPerPage + 1} a{" "}
                   {Math.min(currentPage * itemsPerPage, totalItems)} de{" "}

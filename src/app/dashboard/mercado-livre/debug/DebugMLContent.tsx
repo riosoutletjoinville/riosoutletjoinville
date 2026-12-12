@@ -7,8 +7,6 @@ import { mercadoLivreService } from "@/lib/mercadolibre";
 
 interface ConnectionInfo {
   user_id: string;
-  access_token: string;
-  refresh_token: string;
   expires_in: number;
   updated_at: string;
   ml_user_id?: string;
@@ -47,13 +45,11 @@ export default function DebugMLContent() {
 
   const checkConnectionStatus = async () => {
     try {
-      const connected = await mercadoLivreService.isUserConnected();
-      setIsConnected(connected);
-
-      if (connected) {
-        const info = await mercadoLivreService.getConnectionInfo();
-        setConnectionInfo(info as ConnectionInfo);
-      }
+      const response = await fetch("/api/mercadolibre/connection");
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Falha ao verificar conexão");
+      setIsConnected(result.isConnected);
+      setConnectionInfo(result.connectionInfo as ConnectionInfo | null);
     } catch (error) {
       console.error("Erro ao verificar status:", error);
     } finally {
@@ -68,17 +64,22 @@ export default function DebugMLContent() {
 
   const handleTestConnection = async () => {
     try {
-      const token = await mercadoLivreService.getAccessToken();
-      if (token) {
-        const userInfo = await mercadoLivreService.getUserInfo(token);
+      const response = await fetch("/api/mercadolibre/connection?test=1");
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Falha ao testar conexão");
+      if (result.isConnected && result.connectionInfo) {
+        setConnectionInfo(result.connectionInfo);
         alert(
-          `Conexão testada com sucesso!\nUsuário: ${userInfo.nickname}\nID: ${userInfo.id}`
+          `Conexão testada com sucesso!\nUsuário: ${result.connectionInfo.ml_nickname}\nID: ${result.connectionInfo.ml_user_id}`
         );
       } else {
         alert("Nenhum token de acesso disponível");
       }
     } catch (error: unknown) {
-      alert("Erro ao testar conexão: " + (error as Error).message);
+      alert(
+        "Erro ao testar conexão: " +
+          (error instanceof Error ? error.message : "Erro desconhecido"),
+      );
     }
   };
 

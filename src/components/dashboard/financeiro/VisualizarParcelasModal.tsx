@@ -360,7 +360,7 @@ export default function VisualizarParcelasModal({
           </div>
 
           {/* Controles de Paginação - Topo */}
-          <div className="flex justify-between items-center mb-4">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm text-gray-600">
               Mostrando {indicePrimeiroItem + 1}-
               {Math.min(indiceUltimoItem, parcelasFiltradas.length)} de{" "}
@@ -385,7 +385,168 @@ export default function VisualizarParcelasModal({
           </div>
 
           {/* Tabela de Parcelas */}
-          <div className="overflow-x-auto mb-4">
+          <div className="mb-4 space-y-3 xl:hidden">
+            {parcelasPaginadas.map((parcela) => (
+              <article
+                key={parcela.id}
+                className={`space-y-3 rounded-lg border p-4 ${
+                  formatarDataParaInput(parcela.data_vencimento) <
+                    obterDataAtualFormatada() &&
+                  (parcela.status === "pendente" ||
+                    parcela.status === "parcial")
+                    ? "border-red-200 bg-red-50"
+                    : "border-gray-200"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="font-medium">
+                    Parcela {parcela.numero_parcela}ª
+                  </h3>
+                  {getStatusBadge(parcela)}
+                </div>
+
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                  <div>
+                    <dt className="text-gray-500">Valor</dt>
+                    <dd>R$ {parcela.valor_parcela.toFixed(2)}</dd>
+                    {parcela.saldo_restante !== undefined &&
+                      parcela.saldo_restante > 0 &&
+                      parcela.status !== "pago" && (
+                        <dd className="text-xs text-blue-600">
+                          Saldo: R$ {parcela.saldo_restante.toFixed(2)}
+                        </dd>
+                      )}
+                  </div>
+                  <div>
+                    <dt className="text-gray-500">Valor pago</dt>
+                    <dd>
+                      {parcela.valor_pago
+                        ? `R$ ${parcela.valor_pago.toFixed(2)}`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-gray-500">Vencimento</dt>
+                    {editandoData === parcela.id ? (
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
+                        <input
+                          type="date"
+                          value={novaData}
+                          onChange={(e) => setNovaData(e.target.value)}
+                          className="h-10 min-w-0 flex-1 rounded border border-gray-300 px-2 text-sm"
+                          onFocus={(e) => e.target.showPicker()}
+                        />
+                        <button
+                          onClick={() =>
+                            handleAlterarDataVencimento(parcela.id)
+                          }
+                          disabled={salvandoData}
+                          className="h-10 rounded bg-green-600 px-3 text-white hover:bg-green-700 disabled:bg-gray-400"
+                          aria-label="Salvar vencimento"
+                        >
+                          {salvandoData ? "..." : "✓"}
+                        </button>
+                        <button
+                          onClick={cancelarEdicaoData}
+                          className="h-10 rounded bg-red-600 px-3 text-white hover:bg-red-700"
+                          aria-label="Cancelar alteração de vencimento"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ) : (
+                      <dd className="flex items-center gap-2">
+                        <Calendar size={14} className="text-gray-400" />
+                        {formatarDataLocal(parcela.data_vencimento)}
+                        <button
+                          onClick={() => iniciarEdicaoData(parcela)}
+                          className="flex h-9 w-9 items-center justify-center rounded text-blue-600 hover:bg-blue-50 hover:text-blue-800"
+                          title="Alterar data"
+                          aria-label="Alterar data de vencimento"
+                        >
+                          <Edit size={14} />
+                        </button>
+                      </dd>
+                    )}
+                  </div>
+                  <div>
+                    <dt className="text-gray-500">Pagamento</dt>
+                    <dd>
+                      {parcela.data_pagamento
+                        ? formatarDataLocal(parcela.data_pagamento)
+                        : "—"}
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="flex flex-wrap gap-2 border-t pt-3">
+                  <button
+                    onClick={() => iniciarEdicaoData(parcela)}
+                    className="min-h-10 rounded-md bg-gray-500 px-3 py-2 text-xs text-white hover:bg-gray-600"
+                    title="Alterar data"
+                  >
+                    <Edit size={12} className="mr-1 inline" />
+                    Data
+                  </button>
+                  {parcela.status !== "pago" &&
+                    parcela.status !== "cancelado" && (
+                      <button
+                        onClick={() => onMarcarComoPago(parcela)}
+                        className="min-h-10 rounded-md bg-green-600 px-3 py-2 text-xs text-white hover:bg-green-700"
+                        title="Pagar Total"
+                      >
+                        <CheckCircle size={12} className="mr-1 inline" />
+                        Pagar Total
+                      </button>
+                    )}
+                  {((parcela.saldo_restante !== undefined &&
+                    parcela.saldo_restante > 0) ||
+                    parcela.status === "parcial") &&
+                    onPagamentoParcial && (
+                      <button
+                        onClick={() => onPagamentoParcial(parcela)}
+                        className="min-h-10 rounded-md bg-blue-600 px-3 py-2 text-xs text-white hover:bg-blue-700"
+                        title="Pagamento Parcial"
+                      >
+                        <DollarSign size={12} className="mr-1 inline" />
+                        Pagar Parcial
+                      </button>
+                    )}
+                  {parcela.status !== "pago" &&
+                    parcela.status !== "cancelado" &&
+                    onNegociarParcela && (
+                      <button
+                        onClick={() => onNegociarParcela(parcela)}
+                        className="min-h-10 rounded-md bg-orange-600 px-3 py-2 text-xs text-white hover:bg-orange-700"
+                        title="Negociar"
+                      >
+                        Negociar
+                      </button>
+                    )}
+                  {onVerHistorico && (
+                    <button
+                      onClick={() => onVerHistorico(parcela)}
+                      className="min-h-10 rounded-md bg-purple-600 px-3 py-2 text-xs text-white hover:bg-purple-700"
+                      title="Histórico"
+                    >
+                      Histórico
+                    </button>
+                  )}
+                  {parcela.status === "pago" && (
+                    <button
+                      onClick={() => abrirComprovante(parcela)}
+                      className="min-h-10 rounded-md bg-blue-600 px-3 py-2 text-xs text-white hover:bg-blue-700"
+                      title="Emitir Comprovante"
+                    >
+                      <FileText size={12} className="mr-1 inline" />
+                      Comprovante
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="mb-4 hidden overflow-x-auto xl:block">
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
@@ -566,7 +727,7 @@ export default function VisualizarParcelasModal({
 
           {/* Controles de Paginação - Rodapé */}
           {parcelasFiltradas.length > 0 && (
-            <div className="flex justify-between items-center">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm text-gray-600">
                 Página {paginaAtual} de {totalPaginas}
               </div>

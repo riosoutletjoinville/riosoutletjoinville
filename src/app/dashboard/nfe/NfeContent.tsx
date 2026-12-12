@@ -127,13 +127,13 @@ export default function NfeContent() {
   };
 
   return (
-    <div className="p-6">
+    <div className="space-y-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Notas Fiscais</h1>
       </div>
 
       <Tabs defaultValue="listar" className="space-y-6">
-        <TabsList>
+        <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
           <TabsTrigger value="listar">Listar Notas</TabsTrigger>
           <TabsTrigger value="emitir">Emitir Nova Nota</TabsTrigger>
         </TabsList>
@@ -162,12 +162,12 @@ export default function NfeContent() {
               <NFeList nfes={nfes} onRefresh={carregarNfes} />
               
               {totalPaginas > 1 && (
-                <div className="flex items-center justify-between mt-6">
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="text-sm text-muted-foreground">
                     Mostrando {((paginaAtual - 1) * ITEMS_PER_PAGE) + 1} a {Math.min(paginaAtual * ITEMS_PER_PAGE, totalItens)} de {totalItens} notas fiscais
                   </div>
                   
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button variant="outline" size="sm" onClick={handlePaginaAnterior} disabled={paginaAtual === 1}>
                       <ChevronLeft className="w-4 h-4" />
                       Anterior

@@ -148,6 +148,75 @@ export function NFeList({ nfes, onRefresh }: NFeListProps) {
     }
   };
 
+  const renderActions = (nfe: any) => (
+    <div className="flex flex-wrap justify-end gap-1">
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => handleVisualizar(nfe.id)}
+        title="Visualizar"
+        aria-label="Visualizar NF-e"
+      >
+        <Eye className="h-4 w-4" />
+      </Button>
+
+      {(nfe.caminho_xml || nfe.xml_nf) && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => handleDownloadXML(nfe)}
+          disabled={baixandoXML === nfe.id}
+          title="Download XML"
+          aria-label="Download XML"
+        >
+          {baixandoXML === nfe.id ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+        </Button>
+      )}
+
+      {nfe.status === "autorizada" && nfe.danfe_url && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => handleDownloadDanfe(nfe)}
+          disabled={baixandoDanfe === nfe.id}
+          title="Download DANFE"
+          aria-label="Download DANFE"
+        >
+          {baixandoDanfe === nfe.id ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <FileText className="h-4 w-4" />
+          )}
+        </Button>
+      )}
+
+      {(nfe.status === "autorizada" || nfe.status === "processando") && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => handleCancelarClick(nfe)}
+          className="text-destructive hover:text-destructive"
+          title={
+            nfe.status === "processando"
+              ? "Cancelar envio e liberar pedido"
+              : "Cancelar NF-e"
+          }
+          aria-label={
+            nfe.status === "processando"
+              ? "Cancelar envio e liberar pedido"
+              : "Cancelar NF-e"
+          }
+        >
+          <XCircle className="h-4 w-4" />
+        </Button>
+      )}
+    </div>
+  );
+
   if (nfes.length === 0) {
     return (
       <div className="text-center py-12 border rounded-lg bg-muted/10">
@@ -165,7 +234,47 @@ export function NFeList({ nfes, onRefresh }: NFeListProps) {
 
   return (
     <>
-      <div className="border rounded-lg overflow-hidden">
+      <div className="space-y-3 xl:hidden">
+        {nfes.map((nfe) => (
+          <article key={nfe.id} className="rounded-lg border bg-card p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm text-muted-foreground">
+                  NF-e {nfe.numero}
+                </p>
+                <p className="break-words font-medium">
+                  {nfe.destinatario_nome}
+                </p>
+                <p className="break-all text-xs text-muted-foreground">
+                  {nfe.destinatario_cpf_cnpj}
+                </p>
+              </div>
+              <NFeStatusBadge status={nfe.status} />
+            </div>
+
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              <div>
+                <dt className="text-muted-foreground">Série</dt>
+                <dd>{nfe.serie}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Valor</dt>
+                <dd className="font-medium">{formatarValor(nfe.valor_total)}</dd>
+              </div>
+              <div className="col-span-2">
+                <dt className="text-muted-foreground">Data de emissão</dt>
+                <dd>
+                  {nfe.data_emissao ? formatarData(nfe.data_emissao) : "-"}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-3 border-t pt-2">{renderActions(nfe)}</div>
+          </article>
+        ))}
+      </div>
+
+      <div className="hidden border rounded-lg overflow-hidden xl:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -199,65 +308,7 @@ export function NFeList({ nfes, onRefresh }: NFeListProps) {
                   {nfe.data_emissao ? formatarData(nfe.data_emissao) : "-"}
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="flex justify-end gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleVisualizar(nfe.id)}
-                      title="Visualizar"
-                    >
-                      <Eye className="h-4 w-4" />
-                    </Button>
-
-                    {(nfe.caminho_xml || nfe.xml_nf) && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDownloadXML(nfe)}
-                        disabled={baixandoXML === nfe.id}
-                        title="Download XML"
-                      >
-                        {baixandoXML === nfe.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Download className="h-4 w-4" />
-                        )}
-                      </Button>
-                    )}
-
-                    {nfe.status === "autorizada" && nfe.danfe_url && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDownloadDanfe(nfe)}
-                        disabled={baixandoDanfe === nfe.id}
-                        title="Download DANFE"
-                      >
-                        {baixandoDanfe === nfe.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <FileText className="h-4 w-4" />
-                        )}
-                      </Button>
-                    )}
-
-                    {(nfe.status === "autorizada" ||
-                      nfe.status === "processando") && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleCancelarClick(nfe)}
-                        className="text-destructive hover:text-destructive"
-                        title={
-                          nfe.status === "processando"
-                            ? "Cancelar envio e liberar pedido"
-                            : "Cancelar NF-e"
-                        }
-                      >
-                        <XCircle className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
+                  {renderActions(nfe)}
                 </TableCell>
               </TableRow>
             ))}

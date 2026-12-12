@@ -5,12 +5,17 @@ import DashboardNav from "@/components/dashboard/DashboardNav";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter, usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 function DashboardProtected({ children }: { children: React.ReactNode }) {
   const { user, loading, perfil } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [pathname]);
 
   useEffect(() => {
     // Verificar autenticação APENAS quando loading terminar
@@ -81,8 +86,8 @@ function DashboardProtected({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh bg-background">
       <div className="flex h-dvh overflow-hidden">
         <DashboardNav />
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1600px] px-3 py-5 sm:px-4 sm:py-6 lg:px-6 lg:py-8">
+        <main ref={mainRef} className="min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[1600px] px-3 pt-16 pb-5 sm:px-4 sm:pt-16 sm:pb-6 lg:px-6 lg:py-8">
             {children}
           </div>
         </main>

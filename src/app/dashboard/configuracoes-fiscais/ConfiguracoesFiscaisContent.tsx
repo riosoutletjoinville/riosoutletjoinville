@@ -3,7 +3,6 @@
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 import { Save, AlertCircle, CheckCircle } from "lucide-react";
 import FormattedInput from "@/components/ui/FormattedInput";
 import { isValidEmail } from "@/lib/formatUtils";
@@ -33,6 +32,7 @@ interface ConfigFiscal {
   sequencia_nfe: number;
   senha_certificado: string;
   validade_certificado: string;
+  certificado_configurado?: boolean;
 }
 
 export default function ConfiguracoesFiscaisContents() {
@@ -49,26 +49,18 @@ export default function ConfiguracoesFiscaisContents() {
 
   const carregarConfiguracoes = async () => {
     try {
-      const { data, error } = await supabase
-        .from("configuracoes_fiscais")
-        .select("*")
-        .maybeSingle();
-
-      if (error) {
-        console.error("Erro ao carregar configurações:", error);
-        await Swal.fire({
-          icon: 'error',
-          title: 'Erro ao carregar',
-          text: 'Não foi possível carregar as configurações fiscais.',
-          confirmButtonColor: '#3b82f6',
-        });
-        return;
+      const response = await fetch("/api/configuracoes-fiscais", {
+        cache: "no-store",
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Falha ao carregar configurações");
       }
 
+      const data = result.configFiscal as ConfigFiscal | null;
       if (data) {
         setConfig(data);
       } else {
-        // Configuração padrão se não existir
         setConfig({
           id: "",
           emitente_cnpj: "",
@@ -95,12 +87,15 @@ export default function ConfiguracoesFiscaisContents() {
         });
       }
     } catch (error) {
-      console.error("Erro:", error);
+      console.error("Erro ao carregar configurações:", error);
       await Swal.fire({
-        icon: 'error',
-        title: 'Erro inesperado',
-        text: 'Ocorreu um erro ao carregar as configurações.',
-        confirmButtonColor: '#3b82f6',
+        icon: "error",
+        title: "Erro ao carregar",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Não foi possível carregar as configurações fiscais.",
+        confirmButtonColor: "#3b82f6",
       });
     } finally {
       setLoading(false);
@@ -218,33 +213,19 @@ export default function ConfiguracoesFiscaisContents() {
         updated_at: new Date().toISOString(),
       };
 
-      let result;
       const isNewRecord = !config.id;
-
-      if (config.id) {
-        // Update - se já existe um ID
-        result = await supabase
-          .from("configuracoes_fiscais")
-          .update(configToSave)
-          .eq("id", config.id);
-      } else {
-        // Insert - se é um novo registro
-        result = await supabase
-          .from("configuracoes_fiscais")
-          .insert([configToSave]);
+      const response = await fetch("/api/configuracoes-fiscais", {
+        method: isNewRecord ? "POST" : "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...configToSave, id: config.id || undefined }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Não foi possível salvar");
       }
 
-      if (result.error) {
-        console.error("Erro ao salvar:", result.error);
-        await showErrorMessage(result.error);
-      } else {
-        await showSuccessMessage(isNewRecord);
-        
-        // Se for um novo registro, recarrega para pegar o ID
-        if (isNewRecord) {
-          carregarConfiguracoes();
-        }
-      }
+      await showSuccessMessage(isNewRecord);
+      if (isNewRecord) await carregarConfiguracoes();
     } catch (error: any) {
       console.error("Erro:", error);
       await showErrorMessage(error);
@@ -282,7 +263,7 @@ export default function ConfiguracoesFiscaisContents() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold">Configurações Fiscais</h1>
         <button
           type="button"

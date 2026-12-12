@@ -464,7 +464,7 @@ export default function ClientesContent() {
 
   // ==================== RENDER ====================
   return (
-    <div className="space-y-6 p-3 sm:p-4 lg:p-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold sm:text-3xl">Clientes</h1>
@@ -782,6 +782,106 @@ export default function ClientesContent() {
           </div>
         </CardHeader>
         <CardContent>
+          <div className="space-y-3 xl:hidden">
+            {clientes.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                Nenhum cliente encontrado.
+              </p>
+            ) : (
+              clientes.map((cliente) => (
+                <article
+                  key={cliente.id}
+                  className="space-y-3 rounded-lg border p-4 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-4 md:gap-y-2 md:space-y-0 md:p-3"
+                >
+                  <div className="flex items-start justify-between gap-3 md:items-center">
+                    <div className="flex min-w-0 items-start gap-2">
+                      {cliente.tipo_cliente === "juridica" ? (
+                        <Building2 className="mt-1 h-4 w-4 shrink-0" />
+                      ) : (
+                        <User className="mt-1 h-4 w-4 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="break-words font-medium">
+                          {cliente.tipo_cliente === "juridica"
+                            ? cliente.razao_social
+                            : `${cliente.nome || ""} ${cliente.sobrenome || ""}`}
+                        </p>
+                        <p className="break-all text-sm text-muted-foreground">
+                          {cliente.tipo_cliente === "juridica"
+                            ? cliente.cnpj
+                            : cliente.cpf}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-1 text-xs ${
+                        cliente.tipo_cliente === "juridica"
+                          ? "bg-blue-100 text-blue-800"
+                          : "bg-green-100 text-green-800"
+                      }`}
+                    >
+                      {cliente.tipo_cliente === "juridica" ? "PJ" : "PF"}
+                    </span>
+                  </div>
+
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm md:grid-cols-3 md:gap-x-4 md:gap-y-0">
+                    <div className="col-span-2 min-w-0 md:col-span-1">
+                      <dt className="text-muted-foreground">Email</dt>
+                      <dd className="break-all">{cliente.email || "—"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Telefone</dt>
+                      <dd>{cliente.telefone || "—"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Login</dt>
+                      <dd>{cliente.ativo_login ? "Ativo" : "Inativo"}</dd>
+                    </div>
+                  </dl>
+
+                  <div className="flex justify-end gap-2 border-t pt-3 md:col-start-2 md:row-start-1 md:self-center md:border-t-0 md:pt-0">
+                    {cliente.ativo_login && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-10 w-10 p-0"
+                        onClick={() => {
+                          setEditingCliente(cliente);
+                          setShowSenhaModal(true);
+                        }}
+                        title="Alterar Senha"
+                        aria-label={`Alterar senha de ${cliente.nome || cliente.razao_social}`}
+                      >
+                        <Key className="h-4 w-4" />
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-10 w-10 p-0"
+                      onClick={() => handleEdit(cliente)}
+                      title="Editar"
+                      aria-label={`Editar ${cliente.nome || cliente.razao_social}`}
+                    >
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-10 w-10 p-0"
+                      onClick={() => handleDelete(cliente.id)}
+                      title="Excluir"
+                      aria-label={`Excluir ${cliente.nome || cliente.razao_social}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+
+          <div className="hidden xl:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -869,6 +969,7 @@ export default function ClientesContent() {
               )}
             </TableBody>
           </Table>
+          </div>
 
           {totalPages > 1 && (
             <Pagination 

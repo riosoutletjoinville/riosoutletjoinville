@@ -71,7 +71,7 @@ export default function ProductImage({
       return '';
     }
   }, [src, error]);
-  const isProxyImage = imageUrl.startsWith(PROXY_URL);
+  const isProxyImage = imageUrl.includes(PROXY_URL);
 
   // Se não tiver URL ou erro, mostra placeholder
   if (!imageUrl || error) {
@@ -121,10 +121,6 @@ export default function ProductImage({
     );
   }
 
-  // Para imagens de terceiros (Mercado Livre, etc), podemos usar unoptimized
-  //const shouldOptimize = !imageUrl.includes('mlstatic.com') && 
-                        // !imageUrl.includes('facebook.com');
-
   return (
     <Image
       src={imageUrl}
@@ -136,7 +132,6 @@ export default function ProductImage({
       priority={priority}
       sizes={sizes}
       onError={() => setError(true)}
-      //unoptimized={!shouldOptimize} 
     />
   );
 }

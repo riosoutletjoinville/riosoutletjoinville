@@ -3,7 +3,13 @@
 export const dynamic = "force-dynamic";
 
 import { useAuth } from "@/contexts/AuthContext";
-import { useEffect, useState, useCallback, useRef } from "react";
+import {
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Swal from "sweetalert2";
@@ -130,6 +136,44 @@ interface Tamanho {
   nome: string;
 }
 
+function CollapsibleFilterSection({
+  id,
+  title,
+  icon,
+  children,
+}: {
+  id: string;
+  title: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  const [isExpanded, setIsExpanded] = useState(true);
+
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={isExpanded}
+        aria-controls={id}
+        onClick={() => setIsExpanded((expanded) => !expanded)}
+        className="mb-2 flex w-full items-center justify-between border-b border-gray-100 pb-2 text-left text-sm font-medium text-gray-700 hover:text-blue-700"
+      >
+        <span className="flex items-center">
+          {icon}
+          {title}
+        </span>
+        <ChevronDown
+          size={16}
+          className={`transition-transform ${isExpanded ? "rotate-180" : ""}`}
+        />
+      </button>
+      <div id={id} hidden={!isExpanded}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function ProdutosContent() {
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -199,8 +243,23 @@ export default function ProdutosContent() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
 
-  // estado para controle de loading silencioso
-  const [silentLoading, setSilentLoading] = useState(false);
+  const [filterLoading, setFilterLoading] = useState(false);
+  const filterLoadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const loadRequestIdRef = useRef(0);
+  const loadAbortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(
+    () => () => {
+      loadRequestIdRef.current += 1;
+      loadAbortControllerRef.current?.abort();
+      if (filterLoadingTimerRef.current) {
+        clearTimeout(filterLoadingTimerRef.current);
+      }
+    },
+    [],
+  );
 
   // Função para exibir notificações temporárias
   const handleDesativarProduto = async (produtoId: string) => {
@@ -571,17 +630,29 @@ export default function ProdutosContent() {
       categoriasFiltro?: string[],
       marcasFiltro?: string[],
       isSilent = false,
+      showFilterLoading = false,
     ) => {
-      // Evitar chamadas simultâneas
-      if (isRefreshing) return;
+      const requestId = ++loadRequestIdRef.current;
+      const isStaleRequest = () => requestId !== loadRequestIdRef.current;
+      loadAbortControllerRef.current?.abort();
+      const abortController = new AbortController();
+      loadAbortControllerRef.current = abortController;
 
       setIsRefreshing(true);
+      setFilterLoading(false);
+      if (filterLoadingTimerRef.current) {
+        clearTimeout(filterLoadingTimerRef.current);
+        filterLoadingTimerRef.current = null;
+      }
+      if (showFilterLoading) {
+        filterLoadingTimerRef.current = setTimeout(() => {
+          if (!isStaleRequest()) setFilterLoading(true);
+        }, 250);
+      }
 
       // Só mostra loading se NÃO for silencioso
       if (!isSilent) {
         setLoadingProdutos(true);
-      } else {
-        setSilentLoading(true);
       }
 
       // Determinar parâmetros
@@ -632,7 +703,8 @@ export default function ProdutosContent() {
             { count: "exact" },
           )
           .eq("ativo", true)
-          .order("created_at", { ascending: false });
+          .order("created_at", { ascending: false })
+          .abortSignal(abortController.signal);
 
         // Aplicar pesquisa
         if (targetPesquisa) {
@@ -643,12 +715,16 @@ export default function ProdutosContent() {
           const { data: categoriasMatch } = await supabase
             .from("categorias")
             .select("id")
-            .ilike("nome", `%${targetPesquisa}%`);
+            .ilike("nome", `%${targetPesquisa}%`)
+            .abortSignal(abortController.signal);
+          if (isStaleRequest()) return;
 
           const { data: marcasMatch } = await supabase
             .from("marcas")
             .select("id")
-            .ilike("nome", `%${targetPesquisa}%`);
+            .ilike("nome", `%${targetPesquisa}%`)
+            .abortSignal(abortController.signal);
+          if (isStaleRequest()) return;
 
           const categoriaIds = categoriasMatch?.map((c) => c.id) || [];
           const marcaIds = marcasMatch?.map((m) => m.id) || [];
@@ -688,7 +764,9 @@ export default function ProdutosContent() {
           const { data: produtosComTamanhos } = await supabase
             .from("produto_variacoes")
             .select("produto_id")
-            .in("tamanho_id", targetTamanhos);
+            .in("tamanho_id", targetTamanhos)
+            .abortSignal(abortController.signal);
+          if (isStaleRequest()) return;
 
           if (produtosComTamanhos && produtosComTamanhos.length > 0) {
             const produtoIds = [
@@ -698,8 +776,6 @@ export default function ProdutosContent() {
           } else {
             setProdutos([]);
             setTotalItems(0);
-            setLoadingProdutos(false);
-            setIsRefreshing(false);
             return;
           }
         }
@@ -708,7 +784,9 @@ export default function ProdutosContent() {
           const { data: produtosComCores } = await supabase
             .from("produto_variacoes")
             .select("produto_id")
-            .in("cor_id", targetCores);
+            .in("cor_id", targetCores)
+            .abortSignal(abortController.signal);
+          if (isStaleRequest()) return;
 
           if (produtosComCores && produtosComCores.length > 0) {
             const produtoIds = [
@@ -718,8 +796,6 @@ export default function ProdutosContent() {
           } else {
             setProdutos([]);
             setTotalItems(0);
-            setLoadingProdutos(false);
-            setIsRefreshing(false);
             return;
           }
         }
@@ -732,6 +808,7 @@ export default function ProdutosContent() {
 
         console.log("Executando query - Range:", from, "to:", to);
         const { data, error, count } = await query.range(from, to);
+        if (isStaleRequest()) return;
 
         if (error) throw error;
 
@@ -755,17 +832,23 @@ export default function ProdutosContent() {
         // Atualizar totais dos cards
         const { data: totalEstoqueData } = await supabase
           .from("produtos")
-          .select("estoque");
+          .select("estoque")
+          .abortSignal(abortController.signal);
+        if (isStaleRequest()) return;
 
         const { data: emEstoqueData } = await supabase
           .from("produtos")
           .select("estoque")
-          .gt("estoque", 0);
+          .gt("estoque", 0)
+          .abortSignal(abortController.signal);
+        if (isStaleRequest()) return;
 
         const { data: semEstoqueData } = await supabase
           .from("produtos")
           .select("estoque")
-          .eq("estoque", 0);
+          .eq("estoque", 0)
+          .abortSignal(abortController.signal);
+        if (isStaleRequest()) return;
 
         const totalEmEstoqueSum =
           emEstoqueData?.reduce(
@@ -778,13 +861,23 @@ export default function ProdutosContent() {
         setTotalEmEstoque(totalEmEstoqueSum);
         setTotalSemEstoque(totalSemEstoqueCount);
       } catch (error) {
+        if (isStaleRequest()) return;
         console.error("Erro ao carregar produtos:", error);
         showNotification("error", "Erro ao carregar produtos");
       } finally {
-        setLoadingProdutos(false);
-        setSilentLoading(false);
-        setIsRefreshing(false);
-        setIsInitialLoad(false);
+        if (!isStaleRequest()) {
+          if (loadAbortControllerRef.current === abortController) {
+            loadAbortControllerRef.current = null;
+          }
+          if (filterLoadingTimerRef.current) {
+            clearTimeout(filterLoadingTimerRef.current);
+            filterLoadingTimerRef.current = null;
+          }
+          setLoadingProdutos(false);
+          setFilterLoading(false);
+          setIsRefreshing(false);
+          setIsInitialLoad(false);
+        }
       }
     },
     [
@@ -798,7 +891,6 @@ export default function ProdutosContent() {
       filtroGeneros,
       filtroCategorias,
       filtroMarcas,
-      isRefreshing,
     ],
   );
 
@@ -1031,7 +1123,7 @@ export default function ProdutosContent() {
     setPesquisaInput("");
     setPesquisaTexto("");
     setLoadingProdutos(true);
-    loadProdutos(1, "", "", "all", [], [], [], [], [], true);
+    loadProdutos(1, "", "", "all", [], [], [], [], [], true, true);
   };
 
   const loadCategorias = async () => {
@@ -1635,6 +1727,7 @@ export default function ProdutosContent() {
       filtroCategorias,
       filtroMarcas,
       true, // isSilent = true
+      true,
     );
   };
 
@@ -1655,6 +1748,7 @@ export default function ProdutosContent() {
       filtroGeneros,
       filtroCategorias,
       filtroMarcas,
+      true,
       true,
     );
   };
@@ -1694,6 +1788,7 @@ export default function ProdutosContent() {
       filtroCategorias,
       filtroMarcas,
       true,
+      true,
     );
   };
 
@@ -1716,6 +1811,7 @@ export default function ProdutosContent() {
       novasCategorias,
       filtroMarcas,
       true,
+      true,
     );
   };
 
@@ -1737,6 +1833,7 @@ export default function ProdutosContent() {
       filtroGeneros,
       filtroCategorias,
       novasMarcas,
+      true,
       true,
     );
   };
@@ -2047,6 +2144,7 @@ export default function ProdutosContent() {
                     filtroCategorias,
                     filtroMarcas,
                     true, // Silencioso
+                    true,
                   );
                 }}
                 className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -2078,26 +2176,42 @@ export default function ProdutosContent() {
               />
             </button>
 
-            {(filtroTamanhos.length > 0 || filtroCores.length > 0) && (
-              <button
-                onClick={limparFiltros}
-                className="text-sm text-red-600 hover:text-red-800 flex items-center"
-              >
-                <X size={16} className="mr-1" />
-                Limpar Filtros
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {filterLoading && (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center gap-2 text-sm text-gray-500"
+                >
+                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                  Atualizando produtos...
+                </span>
+              )}
+              {(filtroTamanhos.length > 0 ||
+                filtroCores.length > 0 ||
+                filtroGeneros.length > 0 ||
+                filtroCategorias.length > 0 ||
+                filtroMarcas.length > 0) && (
+                <button
+                  onClick={limparFiltros}
+                  className="text-sm text-red-600 hover:text-red-800 flex items-center"
+                >
+                  <X size={16} className="mr-1" />
+                  Limpar Filtros
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Filtros avançados (Tamanhos e Cores) */}
           {mostrarFiltrosAvancados && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-gray-200">
               {/* Filtro por Tamanhos */}
-              <div>
-                <h3 className="text-sm font-medium text-gray-700 mb-2 flex items-center">
-                  <Grid size={16} className="mr-1" />
-                  Tamanhos
-                </h3>
+              <CollapsibleFilterSection
+                id="filtro-tamanhos-conteudo"
+                title="Tamanhos"
+                icon={<Grid size={16} className="mr-1" />}
+              >
                 <div className="flex flex-wrap gap-2">
                   {tamanhos.map((tamanho) => (
                     <button
@@ -2114,14 +2228,14 @@ export default function ProdutosContent() {
                     </button>
                   ))}
                 </div>
-              </div>
+              </CollapsibleFilterSection>
 
               {/* Filtro por Cores */}
-              <div>
-                <h3 className="text-sm font-medium text-gray-700 mb-2 flex items-center">
-                  <Palette size={16} className="mr-1" />
-                  Cores
-                </h3>
+              <CollapsibleFilterSection
+                id="filtro-cores-conteudo"
+                title="Cores"
+                icon={<Palette size={16} className="mr-1" />}
+              >
                 <div className="grid grid-cols-3 gap-2">
                   {cores.map((cor) => (
                     <button
@@ -2142,13 +2256,14 @@ export default function ProdutosContent() {
                     </button>
                   ))}
                 </div>
-              </div>
+              </CollapsibleFilterSection>
+
               {/* NOVO: Filtro por Gêneros */}
-              <div>
-                <h3 className="text-sm font-medium text-gray-700 mb-2 flex items-center">
-                  <Tag size={16} className="mr-1" />
-                  Gêneros
-                </h3>
+              <CollapsibleFilterSection
+                id="filtro-generos-conteudo"
+                title="Gêneros"
+                icon={<Tag size={16} className="mr-1" />}
+              >
                 <div className="flex flex-wrap gap-2">
                   {generos.map((genero) => (
                     <button
@@ -2165,14 +2280,14 @@ export default function ProdutosContent() {
                     </button>
                   ))}
                 </div>
-              </div>
+              </CollapsibleFilterSection>
 
               {/* NOVO: Filtro por Categorias */}
-              <div>
-                <h3 className="text-sm font-medium text-gray-700 mb-2 flex items-center">
-                  <Layers size={16} className="mr-1" />
-                  Categorias
-                </h3>
+              <CollapsibleFilterSection
+                id="filtro-categorias-conteudo"
+                title="Categorias"
+                icon={<Layers size={16} className="mr-1" />}
+              >
                 <div className="flex flex-wrap gap-2">
                   {categorias.map((categoria) => (
                     <button
@@ -2189,14 +2304,14 @@ export default function ProdutosContent() {
                     </button>
                   ))}
                 </div>
-              </div>
+              </CollapsibleFilterSection>
 
               {/* NOVO: Filtro por Marcas */}
-              <div>
-                <h3 className="text-sm font-medium text-gray-700 mb-2 flex items-center">
-                  <Star size={16} className="mr-1" />
-                  Marcas
-                </h3>
+              <CollapsibleFilterSection
+                id="filtro-marcas-conteudo"
+                title="Marcas"
+                icon={<Star size={16} className="mr-1" />}
+              >
                 <div className="flex flex-wrap gap-2">
                   {marcas.map((marca) => (
                     <button
@@ -2213,7 +2328,7 @@ export default function ProdutosContent() {
                     </button>
                   ))}
                 </div>
-              </div>
+              </CollapsibleFilterSection>
             </div>
           )}
         </div>
@@ -2273,8 +2388,8 @@ export default function ProdutosContent() {
       ) : (
         <div className="bg-white rounded-lg shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
+            <table className="block w-full xl:table">
+              <thead className="hidden bg-gray-50 xl:table-header-group">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Produto
@@ -2296,47 +2411,59 @@ export default function ProdutosContent() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody className="block divide-y-0 divide-gray-200 xl:table-row-group xl:divide-y">
                 {produtos.map((produto) => (
                   <tr
                     key={produto.id}
-                    className="hover:bg-gray-50 transition-colors"
+                    className="mb-3 block rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-sm transition-colors hover:bg-gray-50 xl:mb-0 xl:table-row xl:rounded-none xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none"
                   >
-                    <td className="px-6 py-4">
-                      <div className="flex items-center">
+                    <td className="flex min-w-0 items-start justify-between gap-3 border-b border-gray-100 py-2 last:border-0 xl:table-cell xl:border-0 xl:px-6 xl:py-4">
+                      <span className="w-20 shrink-0 pt-1 text-xs font-medium uppercase text-gray-500 xl:hidden">
+                        Produto
+                      </span>
+                      <div className="flex min-w-0 flex-1 items-center justify-end gap-3 xl:justify-start">
                         {produto.imagens && produto.imagens.length > 0 ? (
                           <img
                             src={produto.imagens[0].url}
                             alt={produto.titulo}
-                            className="h-10 w-10 rounded-md object-cover mr-3"
+                            className="h-10 w-10 shrink-0 rounded-md object-cover"
                           />
                         ) : (
-                          <div className="h-10 w-10 rounded-md bg-gray-200 flex items-center justify-center mr-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-gray-200">
                             <Image size={16} className="text-gray-400" />
                           </div>
                         )}
-                        <div>
-                          <div className="font-medium text-gray-900 line-clamp-1">
+                        <div className="min-w-0">
+                          <div className="break-words font-medium text-gray-900 xl:line-clamp-1">
                             {produto.titulo}
                           </div>
-                          <div className="text-sm text-gray-500">
+                          <div className="break-words text-sm text-gray-500">
                             {produto.modelo_prod}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                    <td className="flex items-start justify-between gap-3 border-b border-gray-100 py-2 last:border-0 xl:table-cell xl:border-0 xl:px-6 xl:py-4">
+                      <span className="w-20 shrink-0 pt-1 text-xs font-medium uppercase text-gray-500 xl:hidden">
+                        Categoria
+                      </span>
+                      <span className="inline-flex max-w-[75%] items-center justify-end rounded-full bg-blue-100 px-2.5 py-0.5 text-right text-xs font-medium text-blue-800 xl:max-w-none">
                         {produto.categoria?.nome || "N/A"}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
-                      <span className="text-sm text-gray-900">
+                    <td className="flex items-start justify-between gap-3 border-b border-gray-100 py-2 last:border-0 xl:table-cell xl:border-0 xl:px-6 xl:py-4">
+                      <span className="w-20 shrink-0 pt-1 text-xs font-medium uppercase text-gray-500 xl:hidden">
+                        Marca
+                      </span>
+                      <span className="max-w-[75%] break-words text-right text-sm text-gray-900 xl:max-w-none xl:text-left">
                         {produto.marca?.nome || "N/A"}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col">
+                    <td className="flex items-start justify-between gap-3 border-b border-gray-100 py-2 last:border-0 xl:table-cell xl:border-0 xl:px-6 xl:py-4">
+                      <span className="w-20 shrink-0 pt-1 text-xs font-medium uppercase text-gray-500 xl:hidden">
+                        Preço Loja
+                      </span>
+                      <div className="flex flex-col items-end xl:items-start">
                         <span className="font-medium text-green-600">
                           R${" "}
                           {produto.preco_prod
@@ -2345,8 +2472,11 @@ export default function ProdutosContent() {
                         </span>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center">
+                    <td className="flex items-start justify-between gap-3 border-b border-gray-100 py-2 last:border-0 xl:table-cell xl:border-0 xl:px-6 xl:py-4">
+                      <span className="w-20 shrink-0 pt-1 text-xs font-medium uppercase text-gray-500 xl:hidden">
+                        Estoque
+                      </span>
+                      <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 xl:justify-start xl:gap-0">
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                             produto.estoque > 0
@@ -2357,14 +2487,17 @@ export default function ProdutosContent() {
                           {produto.estoque}
                         </span>
                         {produto.variacoes && produto.variacoes.length > 0 && (
-                          <span className="ml-2 text-xs text-gray-500">
+                          <span className="text-right text-xs text-gray-500 xl:ml-2 xl:text-left">
                             ({produto.variacoes.length} variações)
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="flex space-x-2">
+                    <td className="flex items-start justify-between gap-3 py-2 xl:table-cell xl:px-6 xl:py-4">
+                      <span className="w-20 shrink-0 pt-1 text-xs font-medium uppercase text-gray-500 xl:hidden">
+                        Ações
+                      </span>
+                      <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2 xl:flex-nowrap xl:justify-start xl:space-x-2 xl:gap-0">
                         {/* Botão de Visibilidade */}
                         <button
                           onClick={() =>
@@ -2373,16 +2506,12 @@ export default function ProdutosContent() {
                               produto.visivel,
                             )
                           }
-                          className={`p-1 rounded transition-colors ${
+                          className={`flex h-10 w-10 items-center justify-center rounded p-2 transition-colors xl:h-auto xl:w-auto xl:p-1 ${
                             produto.visivel
                               ? "text-green-600 hover:text-green-800 hover:bg-green-50"
                               : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"
                           }`}
-                          title={
-                            produto.visivel
-                              ? "Ocultar do site"
-                              : "Exibir no site"
-                          }
+                          title={produto.visivel ? "Ocultar do site" : "Exibir no site"}
                         >
                           {produto.visivel ? (
                             <Eye size={18} />
@@ -2395,7 +2524,7 @@ export default function ProdutosContent() {
                             setEditingProduto(produto);
                             setShowModal(true);
                           }}
-                          className="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 transition-colors"
+                          className="flex h-10 w-10 items-center justify-center rounded p-2 text-blue-600 transition-colors hover:bg-blue-50 hover:text-blue-800 xl:h-auto xl:w-auto xl:p-1"
                           title="Editar"
                         >
                           <Edit2Icon size={18} />
@@ -2406,7 +2535,7 @@ export default function ProdutosContent() {
                               setCurrentProdutoId(produto.id);
                               setShowVariacoesModal(true);
                             }}
-                            className="text-purple-600 hover:text-purple-800 p-1 rounded hover:bg-purple-50 transition-colors"
+                            className="flex h-10 w-10 items-center justify-center rounded p-2 text-purple-600 transition-colors hover:bg-purple-50 hover:text-purple-800 xl:h-auto xl:w-auto xl:p-1"
                             title="Variações"
                           >
                             <Layers size={18} />
@@ -2420,7 +2549,7 @@ export default function ProdutosContent() {
                             });
                             setShowSessoesModal(true);
                           }}
-                          className="text-green-600 hover:text-green-800 p-1 rounded hover:bg-green-50 transition-colors"
+                          className="flex h-10 w-10 items-center justify-center rounded p-2 text-green-600 transition-colors hover:bg-green-50 hover:text-green-800 xl:h-auto xl:w-auto xl:p-1"
                           title="Gerenciar Sessões"
                         >
                           <Layers size={18} />
@@ -2430,7 +2559,7 @@ export default function ProdutosContent() {
                             setCurrentProdutoId(produto.id);
                             setShowImagensModal(true);
                           }}
-                          className="text-yellow-600 hover:text-yellow-800 p-1 rounded hover:bg-yellow-50 transition-colors"
+                          className="flex h-10 w-10 items-center justify-center rounded p-2 text-yellow-600 transition-colors hover:bg-yellow-50 hover:text-yellow-800 xl:h-auto xl:w-auto xl:p-1"
                           title="Imagens"
                         >
                           <Image size={18} />
@@ -2440,7 +2569,7 @@ export default function ProdutosContent() {
                           <button
                             onClick={() => handleDesativarProduto(produto.id)}
                             disabled={produtoDesativando === produto.id}
-                            className="text-orange-600 hover:text-orange-800 disabled:opacity-50"
+                            className="flex h-10 w-10 items-center justify-center rounded p-2 text-orange-600 hover:text-orange-800 disabled:opacity-50 xl:h-auto xl:w-auto xl:p-1"
                             title="Desativar Produto"
                           >
                             {produtoDesativando === produto.id ? (
@@ -2452,7 +2581,7 @@ export default function ProdutosContent() {
                         ) : (
                           <button
                             onClick={() => handleReativarProduto(produto.id)}
-                            className="text-green-600 hover:text-green-800"
+                            className="flex h-10 w-10 items-center justify-center rounded p-2 text-green-600 hover:text-green-800 xl:h-auto xl:w-auto xl:p-1"
                             title="Ativar Produto"
                           >
                             <Eye size={18} />
@@ -2460,7 +2589,7 @@ export default function ProdutosContent() {
                         )}
                         <button
                           onClick={() => handleDelete(produto.id)}
-                          className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 transition-colors"
+                          className="flex h-10 w-10 items-center justify-center rounded p-2 text-red-600 transition-colors hover:bg-red-50 hover:text-red-800 xl:h-auto xl:w-auto xl:p-1"
                           title="Excluir"
                         >
                           <Trash2 size={18} />

@@ -1,7 +1,6 @@
 // src/lib/mercadolibre.ts
 import axios from "axios";
 import { SupabaseClient } from "@supabase/supabase-js";
-import { supabase as defaultSupabaseClient } from "./supabase";
 import { getSupabaseSingleton, getAuthenticatedUser } from "./supabase-browser";
 const supabase = getSupabaseSingleton();
 import { mercadoLivreProductsService, MLProduct } from "./products";
@@ -11,45 +10,37 @@ export class MercadoLivreService {
 
   // Método para obter configuração dinâmica
   private async getConfig() {
-    // Variáveis de ambiente têm prioridade
-    const envConfig = {
+    return {
       redirectUri: process.env.NEXT_PUBLIC_MERCADO_LIVRE_REDIRECT_URI,
       appId: process.env.NEXT_PUBLIC_MERCADO_LIVRE_APP_ID,
-      clientSecret: process.env.NEXT_PUBLIC_MERCADO_LIVRE_CLIENT_SECRET,
     };
-
-    // Fallback para localStorage se as variáveis de ambiente não estiverem definidas
-    if (typeof window !== "undefined") {
-      const savedConfig = localStorage.getItem("ml_config");
-      if (savedConfig) {
-        const parsedConfig = JSON.parse(savedConfig);
-        // Mescla dando prioridade às variáveis de ambiente
-        return {
-          ...parsedConfig,
-          ...envConfig,
-          // Garante que não usaremos valores undefined
-          redirectUri: envConfig.redirectUri || parsedConfig.redirectUri,
-          appId: envConfig.appId || parsedConfig.appId,
-          clientSecret: envConfig.clientSecret || parsedConfig.clientSecret,
-        };
-      }
-    }
-
-    return envConfig;
   }
 
   async checkConfig(): Promise<{ isValid: boolean; errors: string[] }> {
-    const config = await this.getConfig();
-    const errors: string[] = [];
+    try {
+      const response = await fetch("/api/mercadolibre/config", {
+        cache: "no-store",
+      });
+      const config = await response.json();
+      if (!response.ok) {
+        throw new Error(config.error || "Falha ao verificar configuração");
+      }
 
-    if (!config.appId) errors.push("App ID não configurado");
-    if (!config.clientSecret) errors.push("Client Secret não configurado");
-    if (!config.redirectUri) errors.push("Redirect URI não configurado");
+      const errors: string[] = [];
+      if (!config.appId) errors.push("App ID não configurado");
+      if (!config.redirectUri) errors.push("Redirect URI não configurado");
+      if (!config.clientSecretConfigured) {
+        errors.push("Client Secret não configurado no servidor");
+      }
 
-    return {
-      isValid: errors.length === 0,
-      errors,
-    };
+      return { isValid: errors.length === 0, errors };
+    } catch (error) {
+      console.error("Failed to load Mercado Livre configuration", error);
+      return {
+        isValid: false,
+        errors: ["Não foi possível verificar a configuração do Mercado Livre"],
+      };
+    }
   }
 
   // src/lib/mercadolibre.ts
@@ -75,91 +66,28 @@ export class MercadoLivreService {
     return authUrl.toString();
   }
 
-  async authenticate(code: string) {
-    try {
-      const config = await this.getConfig();
-
-      if (!config.appId || !config.clientSecret || !config.redirectUri) {
-        throw new Error("Configuração do Mercado Livre incompleta");
-      }
-
-      const params = new URLSearchParams();
-      params.append("grant_type", "authorization_code");
-      params.append("client_id", config.appId);
-      params.append("client_secret", config.clientSecret);
-      params.append("code", code);
-      params.append("redirect_uri", config.redirectUri);
-
-      console.log("Enviando requisição para obter tokens...");
-      const response = await axios.post(`${this.baseURL}/oauth/token`, params, {
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          Accept: "application/json",
-        },
-        timeout: 10000,
-      });
-
-      return response.data;
-    } catch (error: unknown) {
-      // Corrigido: tratamento adequado do erro
-      console.error(
-        "Erro na autenticação:",
-        error instanceof Error ? error.message : "Erro desconhecido",
-      );
-
-      // Verificar se é um erro do Axios
-      if (axios.isAxiosError(error)) {
-        throw new Error(
-          `Falha na autenticação: ${
-            error.response?.data?.message || error.message
-          }`,
-        );
-      } else if (error instanceof Error) {
-        throw new Error(`Falha na autenticação: ${error.message}`);
-      } else {
-        throw new Error("Falha na autenticação: Erro desconhecido");
-      }
+  async authenticate(code: string, state: string) {
+    const response = await fetch("/api/mercadolibre/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, state }),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || "Falha na autenticação com Mercado Livre");
     }
+    return result;
   }
 
-  async refreshToken(refreshToken: string) {
-    try {
-      const config = await this.getConfig();
-
-      if (!config.appId || !config.clientSecret) {
-        throw new Error("Configuração do Mercado Livre incompleta");
-      }
-
-      console.log("🔄 [refreshToken] Renovando token...");
-
-      const params = new URLSearchParams();
-      params.append("grant_type", "refresh_token");
-      params.append("client_id", config.appId);
-      params.append("client_secret", config.clientSecret);
-      params.append("refresh_token", refreshToken);
-
-      const response = await axios.post(`${this.baseURL}/oauth/token`, params, {
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          Accept: "application/json",
-        },
-        timeout: 10000,
-      });
-
-      console.log("✅ [refreshToken] Token renovado com sucesso!");
-      return response.data;
-    } catch (error) {
-      console.error("❌ [refreshToken] Erro ao renovar token:", error);
-
-      if (axios.isAxiosError(error)) {
-        console.error("Detalhes do erro:", {
-          status: error.response?.status,
-          data: error.response?.data,
-        });
-      }
-
-      throw error;
+  async refreshToken() {
+    const response = await fetch("/api/mercadolibre/token/refresh", {
+      method: "POST",
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || "Falha ao renovar token do Mercado Livre");
     }
+    return result;
   }
 
   async getUserInfo(accessToken: string) {
@@ -220,12 +148,12 @@ export class MercadoLivreService {
 
     const { data: tokens, error } = await client
       .from("mercado_livre_tokens")
-      .select("access_token, refresh_token, expires_in")
+      .select("user_id")
       .eq("user_id", user.id)
       .maybeSingle();
 
     if (error) return false;
-    return !!tokens?.access_token;
+    return !!tokens;
   } catch {
     return false;
   }
@@ -239,7 +167,7 @@ async getConnectionInfo(supabaseClient?: SupabaseClient) {
 
     const { data, error } = await client
       .from("mercado_livre_tokens")
-      .select("*")
+      .select("user_id, ml_user_id, ml_nickname, updated_at, expires_in")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -546,7 +474,7 @@ async getConnectionInfo(supabaseClient?: SupabaseClient) {
 
       if (isExpired || isNearExpiry) {
         if (!tokens.refresh_token) return null;
-        return await this.refreshAccessToken(tokens.refresh_token);
+        return await this.refreshAccessToken();
       }
 
       return tokens.access_token;
@@ -556,75 +484,29 @@ async getConnectionInfo(supabaseClient?: SupabaseClient) {
     }
   }
 
-  async refreshAccessToken(refreshToken?: string): Promise<string | null> {
-  console.log("🔄 [refreshAccessToken] Renovando token...");
+  async refreshAccessToken(): Promise<string | null> {
+    try {
+      const user = await getAuthenticatedUser(supabase);
+      if (!user) return null;
 
-  try {
-    const user = await getAuthenticatedUser(supabase);
-    if (!user) return null;
+      const response = await fetch("/api/mercadolibre/token/refresh", {
+        method: "POST",
+      });
+      if (!response.ok) return null;
 
-    let finalRefreshToken = refreshToken;
-
-    if (!finalRefreshToken) {
-      const { data: tokens } = await supabase
+      const { data: tokens, error } = await supabase
         .from("mercado_livre_tokens")
-        .select("refresh_token")
+        .select("access_token")
         .eq("user_id", user.id)
-        .order("updated_at", { ascending: false })
-        .limit(1)
         .maybeSingle();
 
-      if (!tokens?.refresh_token) return null;
-      finalRefreshToken = tokens.refresh_token;
-    }
-
-    const config = await this.getConfig();
-    if (!config.appId || !config.clientSecret) return null;
-
-    const params = new URLSearchParams();
-    params.append("grant_type", "refresh_token");
-    params.append("client_id", config.appId);
-    params.append("client_secret", config.clientSecret);
-    params.append("refresh_token", finalRefreshToken);
-
-    const response = await fetch("https://api.mercadolibre.com/oauth/token", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Accept: "application/json",
-      },
-      body: params,
-    });
-
-    if (!response.ok) {
-      if (response.status === 400) {
-        await supabase
-          .from("mercado_livre_tokens")
-          .delete()
-          .eq("user_id", user.id);
-      }
+      if (error) throw error;
+      return tokens?.access_token ?? null;
+    } catch (error) {
+      console.error("Failed to refresh Mercado Livre access token", error);
       return null;
     }
-
-    const tokens = await response.json();
-
-    await supabase.from("mercado_livre_tokens").upsert(
-      {
-        access_token: tokens.access_token,
-        refresh_token: tokens.refresh_token,
-        expires_in: tokens.expires_in,
-        updated_at: new Date().toISOString(),
-        user_id: user.id,
-      },
-      { onConflict: "user_id" },
-    );
-
-    return tokens.access_token;
-  } catch (error) {
-    console.error("💥 [refreshAccessToken] Erro:", error);
-    return null;
   }
-}
   // ========== WEBHOOKS ==========
   async createWebhook(accessToken: string, webhookData: unknown) {
     try {

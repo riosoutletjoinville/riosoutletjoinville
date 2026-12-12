@@ -227,6 +227,19 @@ export class ClienteAuthService {
         return { cliente: null };
       }
 
+      if (!cliente.ativo || !cliente.ativo_login) {
+        const { error: revokeError } = await this.supabase
+          .from('cliente_sessoes')
+          .delete()
+          .eq('token_sessao', token);
+
+        if (revokeError) {
+          console.error('Erro ao revogar sessão de cliente inativo:', revokeError);
+        }
+
+        return { cliente: null };
+      }
+
       const { senha: _, ...clienteSemSenha } = cliente;
       return { cliente: clienteSemSenha as Cliente };
     } catch (error) {

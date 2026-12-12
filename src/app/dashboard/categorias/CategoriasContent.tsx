@@ -423,7 +423,7 @@ export default function CategoriesContent() {
 
   return (
     <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-3xl font-bold">Categorias</h1>
         <button
           onClick={() => setShowForm(true)}
@@ -603,7 +603,102 @@ export default function CategoriesContent() {
 
       {/* Tabela */}
       <div className="bg-white rounded-lg shadow-md overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="space-y-3 p-4 xl:hidden">
+          {currentItems.map((categoria) => (
+            <article
+              key={categoria.id}
+              className={`space-y-3 rounded-lg border border-gray-200 p-4 ${
+                categoria.categoria_pai_id ? "ml-4" : ""
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <FolderTree
+                    size={18}
+                    className={
+                      categoria.categoria_pai_id
+                        ? "shrink-0 text-gray-400"
+                        : "shrink-0 text-amber-500"
+                    }
+                  />
+                  <h3 className="break-words font-medium text-gray-900">
+                    {categoria.nome}
+                  </h3>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                    categoria.exibir_no_site
+                      ? "bg-green-100 text-green-800"
+                      : "bg-gray-100 text-gray-800"
+                  }`}
+                >
+                  {categoria.exibir_no_site ? "Visível" : "Oculto"}
+                </span>
+              </div>
+              <p className="break-words text-sm text-gray-600">
+                {categoria.descricao || "—"}
+              </p>
+              <p className="text-sm text-gray-500">
+                Criado em:{" "}
+                {new Date(categoria.created_at).toLocaleDateString("pt-BR")}
+              </p>
+              <div className="flex justify-end gap-2 border-t pt-3">
+                <button
+                  onClick={() =>
+                    toggleVisibility(categoria.id, categoria.exibir_no_site)
+                  }
+                  className={`flex h-10 w-10 items-center justify-center rounded transition-colors ${
+                    categoria.exibir_no_site
+                      ? "text-green-600 hover:bg-green-50 hover:text-green-800"
+                      : "text-gray-600 hover:bg-gray-50 hover:text-gray-800"
+                  }`}
+                  title={
+                    categoria.exibir_no_site
+                      ? "Ocultar no site"
+                      : "Exibir no site"
+                  }
+                  aria-label={`${
+                    categoria.exibir_no_site ? "Ocultar" : "Exibir"
+                  } ${categoria.nome} no site`}
+                >
+                  {categoria.exibir_no_site ? (
+                    <Eye size={18} />
+                  ) : (
+                    <EyeOff size={18} />
+                  )}
+                </button>
+                <button
+                  onClick={() => {
+                    setEditingCategoria(categoria);
+                    setFormData({
+                      nome: categoria.nome,
+                      descricao: categoria.descricao || "",
+                      ml_category_id: categoria.ml_category_id || "",
+                      exibir_no_site: categoria.exibir_no_site,
+                      categoria_pai_id: categoria.categoria_pai_id || "",
+                      slug: categoria.slug,
+                    });
+                    setShowForm(true);
+                  }}
+                  className="flex h-10 w-10 items-center justify-center rounded text-blue-600 hover:bg-blue-50 hover:text-blue-800"
+                  title="Editar"
+                  aria-label={`Editar categoria ${categoria.nome}`}
+                >
+                  <Edit size={18} />
+                </button>
+                <button
+                  onClick={() => handleDelete(categoria.id)}
+                  className="flex h-10 w-10 items-center justify-center rounded text-red-600 hover:bg-red-50 hover:text-red-800"
+                  title="Excluir"
+                  aria-label={`Excluir categoria ${categoria.nome}`}
+                >
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto xl:block">
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
@@ -638,14 +733,14 @@ export default function CategoriesContent() {
 
         {/* Paginação */}
         {totalPages > 1 && (
-          <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-            <div className="flex items-center justify-between">
+          <div className="border-t border-gray-200 bg-gray-50 px-4 py-4 sm:px-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm text-gray-700">
                 Mostrando {startIndex + 1} a{" "}
                 {Math.min(startIndex + itemsPerPage, flatList.length)} de{" "}
                 {flatList.length} resultados
               </div>
-              <div className="flex items-center space-x-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() =>
                     setCurrentPage((prev) => Math.max(prev - 1, 1))

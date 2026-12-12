@@ -399,40 +399,48 @@ export default function PrePedidoPreview({
               <div className="space-y-3">
                 {itens.map((item, index) => (
                   <div key={index} className="p-3 border rounded-lg">
-                    <div className="flex justify-between items-start">
-                      <div className="flex items-start space-x-3 flex-1">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
+                      <div className="flex min-w-0 items-start gap-3 sm:flex-1">
                         {item.produto.imagem_principal && (
                           <Image
                             src={item.produto.imagem_principal}
                             alt={item.produto.titulo}
                             width={64}
                             height={64}
-                            className="w-16 h-16 object-cover rounded"
+                            className="h-16 w-16 shrink-0 rounded object-cover"
                             onError={(e) => {
                               (e.target as HTMLImageElement).style.display =
                                 "none";
                             }}
                           />
                         )}
-                        <div className="flex-1">
-                          <p className="font-semibold">{item.produto.titulo}</p>
-                          <p className="text-sm text-gray-600">
-                            Código: {item.produto.codigo} | NCM:{" "}
-                            {item.produto.ncm}
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words font-semibold leading-snug">
+                            {item.produto.titulo}
                           </p>
-                          <p className="text-sm">
+                          {(item.produto.codigo || item.produto.ncm) && (
+                            <p className="mt-1 break-words text-sm text-gray-600">
+                              {item.produto.codigo && (
+                                <>Código: {item.produto.codigo}</>
+                              )}
+                              {item.produto.codigo && item.produto.ncm && " | "}
+                              {item.produto.ncm && <>NCM: {item.produto.ncm}</>}
+                            </p>
+                          )}
+                          <p className="break-words text-sm">
                             {Object.entries(item.tamanhos)
                               .filter(([_, qtd]) => qtd > 0)
                               .map(([tamanho, qtd]) => `${tamanho}: ${qtd}`)
                               .join(", ")}
                           </p>
-                          <p className="text-sm text-gray-600">
-                            Desconto: {item.desconto}% | Filial: {item.filial} |
-                            Embargue: {item.embargue}
-                          </p>
+                          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-gray-600">
+                            <span>Desconto: {item.desconto}%</span>
+                            <span>Filial: {item.filial}</span>
+                            <span>Embargue: {item.embargue}</span>
+                          </div>
                         </div>
                       </div>
-                      <div className="text-right min-w-[120px]">
+                      <div className="flex items-center justify-between border-t pt-2 sm:min-w-[120px] sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                         <p className="font-semibold">
                           R$ {item.subtotal.toFixed(2)}
                         </p>

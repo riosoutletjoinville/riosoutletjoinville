@@ -5,7 +5,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useCarrinho } from "@/hooks/useCarrinho";
 import CarrinhoModal from "@/components/ui/CarrinhoModal";
 import ProductImage from "@/components/ui/ProductImage";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import HeroCarousel from "@/components/ui/carousel";
 import FloatingButtons from "@/components/ui/FloatingButtons";
@@ -30,14 +30,11 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
 interface Produto {
   id: string;
   titulo: string;
   preco: number;
+  estoque: number;
   preco_original?: number;
   descricao?: string;
   imagens: Array<{
@@ -51,6 +48,10 @@ interface Produto {
     nome: string;
   };
   slug: string;
+  variacoes?: Array<{
+    id: string;
+    estoque: number;
+  }>;
 }
 
 // Componente de Benefícios
@@ -238,6 +239,15 @@ function ProdutosGrid({
                   <span>Frete Grátis</span>
                 </div>
               )}
+              <button
+                type="button"
+                onClick={() => handleComprar(product)}
+                className="mt-4 w-full rounded-lg bg-black px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800"
+              >
+                {product.variacoes?.length
+                  ? "Escolher opções"
+                  : "Adicionar ao carrinho"}
+              </button>
             </div>
           </div>
         );
@@ -386,30 +396,22 @@ function HomeContent() {
     limit: number = 12,
   ): Promise<{ produtos: Produto[]; totalCount: number }> {
     try {
-      const from = (page - 1) * limit;
-      const to = from + limit - 1;
+      const response = await fetch(
+        `/api/catalogo/produtos?page=${page}&limit=${limit}`,
+        { cache: "no-store" },
+      );
+      const result = await response.json();
 
-      const { data, error, count } = await supabase
-        .from("produtos")
-        .select(
-          `
-          *,
-          categoria:categorias(nome),
-          marca:marcas(nome),
-          imagens:produto_imagens(*)
-        `,
-          { count: "exact" },
-        )
-        .eq("ativo", true)
-        .eq("visivel", true)
-        .gt("estoque", 0)
-        .order("created_at", { ascending: false })
-        .range(from, to);
+      if (!response.ok) {
+        throw new Error(result.error || `Falha ao carregar produtos (${response.status}).`);
+      }
 
-      if (error) throw error;
-      return { produtos: data || [], totalCount: count || 0 };
+      return result as { produtos: Produto[]; totalCount: number };
     } catch (error) {
-      console.error("Erro ao buscar produtos:", error);
+      console.error(
+        "Erro ao buscar produtos:",
+        error instanceof Error ? error.message : error,
+      );
       return { produtos: [], totalCount: 0 };
     }
   }
@@ -449,6 +451,13 @@ function HomeContent() {
   }, []);
 
   const handleComprar = (produto: Produto) => {
+    if (produto.variacoes?.length) {
+      router.push(`/produto/${produto.slug}`);
+      return;
+    }
+
+    if (produto.estoque <= 0) return;
+
     trackAddToCart(
       {
         id: produto.id,

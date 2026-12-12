@@ -329,7 +329,7 @@ export default function NFeDetalhePage() {
 
   return (
     <div className="p-6">
-      <div className="flex items-center gap-4 mb-6">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <Button
           variant="outline"
           size="sm"
@@ -338,7 +338,9 @@ export default function NFeDetalhePage() {
           <ArrowLeft className="w-4 h-4 mr-2" />
           Voltar
         </Button>
-        <h1 className="text-2xl font-bold">NF-e {nfe.numero_nf}</h1>
+        <h1 className="min-w-0 break-words text-2xl font-bold">
+          NF-e {nfe.numero_nf}
+        </h1>
         <div
           className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium ${statusInfo.color}`}
         >
@@ -381,7 +383,7 @@ export default function NFeDetalhePage() {
 
             <div>
               <p className="text-sm text-muted-foreground">Chave de Acesso</p>
-              <p className="font-mono text-sm bg-muted p-2 rounded">
+              <p className="break-all rounded bg-muted p-2 font-mono text-sm">
                 {nfe.chave_acesso}
               </p>
             </div>

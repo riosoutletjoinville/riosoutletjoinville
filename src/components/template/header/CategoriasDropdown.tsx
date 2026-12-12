@@ -42,6 +42,8 @@ interface CategoriaAgrupada {
 
 interface CategoriasDropdownProps {
   sessoesEspeciais?: SessaoEspecial[];
+  mobile?: boolean;
+  onNavigate?: () => void;
 }
 
 const BotaoSessaoRodape = ({ sessao }: { sessao: SessaoEspecial }) => {
@@ -76,7 +78,11 @@ const BotaoSessaoRodape = ({ sessao }: { sessao: SessaoEspecial }) => {
   );
 };
 
-export default function CategoriasDropdown({ sessoesEspeciais = [] }: CategoriasDropdownProps) {
+export default function CategoriasDropdown({
+  sessoesEspeciais = [],
+  mobile = false,
+  onNavigate,
+}: CategoriasDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [categoriasAgrupadas, setCategoriasAgrupadas] = useState<CategoriaAgrupada[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,7 +109,7 @@ export default function CategoriasDropdown({ sessoesEspeciais = [] }: Categorias
         if (categoriasError) throw categoriasError;
 
         const { data: produtos, error: produtosError } = await supabase
-          .from("produtos")
+          .from("catalogo_produtos")
           .select("categoria_id, genero_id")
           .eq("ativo", true);
 
@@ -208,7 +214,10 @@ export default function CategoriasDropdown({ sessoesEspeciais = [] }: Categorias
       <button
         ref={buttonRef}
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center px-4 py-2 text-sm font-medium transition-all duration-200 group relative z-40 ${
+        aria-expanded={isOpen}
+        className={`relative z-40 flex items-center text-sm font-medium transition-all duration-200 group ${
+          mobile ? "min-h-11 w-full justify-between px-4 py-3" : "px-4 py-2"
+        } ${
           isOpen 
             ? 'bg-amber-600 text-white border-amber-600' 
             : 'text-gray-700 bg-gray-50 border border-gray-200 hover:bg-gray-100'
@@ -235,7 +244,11 @@ export default function CategoriasDropdown({ sessoesEspeciais = [] }: Categorias
           {/* Menu dropdown - centralizado e com largura de 80% */}
           <div 
             ref={dropdownRef}
-            className="fixed left-1/2 transform -translate-x-1/2 top-24 w-[80vw] max-w-7xl bg-white border border-gray-200 rounded-xl shadow-2xl z-50 p-6 max-h-[80vh] overflow-y-auto"
+            className={`fixed left-1/2 z-50 -translate-x-1/2 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-2xl ${
+              mobile
+                ? "top-4 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] p-4"
+                : "top-24 max-h-[80vh] w-[80vw] max-w-7xl p-6"
+            }`}
             style={{ 
               animation: 'slideDown 0.2s ease-out',
             }}
@@ -271,7 +284,10 @@ export default function CategoriasDropdown({ sessoesEspeciais = [] }: Categorias
                               : `/categoria/${categoria.slug}`
                             }
                             className="text-sm text-gray-600 hover:text-amber-600 hover:pl-1 transition-all block"
-                            onClick={() => setIsOpen(false)}
+                            onClick={() => {
+                              setIsOpen(false);
+                              onNavigate?.();
+                            }}
                           >
                             {categoria.nome}
                           </Link>

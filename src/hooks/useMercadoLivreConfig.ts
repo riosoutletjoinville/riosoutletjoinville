@@ -5,7 +5,7 @@ export interface MercadoLivreConfig {
   redirectUri: string;
   baseUrl: string;
   appId: string;
-  clientSecret: string;
+  clientSecretConfigured: boolean;
 }
 
 export const useMercadoLivreConfig = () => {
@@ -13,7 +13,7 @@ export const useMercadoLivreConfig = () => {
     redirectUri: '',
     baseUrl: '',
     appId: '',
-    clientSecret: ''
+    clientSecretConfigured: false,
   });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -24,23 +24,20 @@ useEffect(() => {
     try {
       setIsLoading(true);
       
-      // ✅ USAR APENAS variáveis de ambiente
-      const envConfig: MercadoLivreConfig = {
-        redirectUri: process.env.NEXT_PUBLIC_MERCADO_LIVRE_REDIRECT_URI || '',
-        baseUrl: process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || '',
-        appId: process.env.NEXT_PUBLIC_MERCADO_LIVRE_APP_ID || '',
-        clientSecret: process.env.NEXT_PUBLIC_MERCADO_LIVRE_CLIENT_SECRET || ''
-      };
-
-      console.log('🔧 Configuração carregada do .env:', {
-        appId: envConfig.appId,
-        redirectUri: envConfig.redirectUri,
-        baseUrl: envConfig.baseUrl
+      const response = await fetch('/api/mercadolibre/config', {
+        cache: 'no-store',
       });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || 'Erro ao carregar configuração');
+      }
 
-      // ✅ NÃO usar localStorage para configuração
-      setConfig(envConfig);
-      
+      setConfig({
+        redirectUri: result.redirectUri || '',
+        baseUrl: result.baseUrl || '',
+        appId: result.appId || '',
+        clientSecretConfigured: result.clientSecretConfigured === true,
+      });
     } catch (err) {
       setError('Erro ao carregar configuração');
       console.error('Erro no hook useMercadoLivreConfig:', err);
@@ -88,7 +85,9 @@ useEffect(() => {
     
     if (!config.redirectUri) errors.push('URL de redirecionamento não configurada');
     if (!config.appId) errors.push('App ID não configurado');
-    if (!config.clientSecret) errors.push('Client Secret não configurado');
+    if (!config.clientSecretConfigured) {
+      errors.push('Client Secret não configurado no servidor');
+    }
     
     return {
       isValid: errors.length === 0,

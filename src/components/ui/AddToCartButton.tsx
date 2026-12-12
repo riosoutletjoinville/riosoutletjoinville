@@ -100,7 +100,8 @@ export function AddToCartButton({ produto }: AddToCartButtonProps) {
     return produto.variacoes?.find((v) => v.id === variacaoSelecionada);
   }, [variacaoSelecionada, produto.variacoes]);
 
-  const estoqueDisponivel = variacaoAtual?.estoque || 0;
+  const estoqueDisponivel =
+    variacaoAtual?.estoque ?? (temVariacoes ? 0 : produto.estoque);
 
   // Preço da variação selecionada (se tiver preço específico)
   const precoAtual = useMemo(() => {

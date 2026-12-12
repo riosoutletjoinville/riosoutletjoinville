@@ -61,7 +61,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     // Produtos dinâmicos - filtrar slugs inválidos
     const { data: produtos } = await supabase
-      .from('produtos')
+      .from('catalogo_produtos')
       .select('slug, updated_at')
       .eq('ativo', true)
       .eq('visivel', true)

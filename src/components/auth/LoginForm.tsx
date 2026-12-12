@@ -15,14 +15,14 @@ export default function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { login, user, loading: authLoading } = useAuth();
+  const { login, user, perfil, loading: authLoading } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (!authLoading && user) {
+    if (!authLoading && user && perfil?.ativo) {
       router.replace("/dashboard");
     }
-  }, [user, authLoading, router]);
+  }, [user, perfil, authLoading, router]);
 
   if (authLoading) {
     return <div>Carregando...</div>;
