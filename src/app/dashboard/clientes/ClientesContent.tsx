@@ -1,7 +1,7 @@
 "use client";
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Search, Plus, Edit, Trash2, Building2, User, Key, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { Search, Plus, Edit, Trash2, Building2, User, Key, ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import Swal from 'sweetalert2';
 
@@ -134,8 +134,9 @@ export default function ClientesContent() {
   
   // Estados
   const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [editingCliente, setEditingCliente] = useState<Cliente | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -146,6 +147,7 @@ export default function ClientesContent() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const ITEMS_PER_PAGE = 10;
+  const fetchRequestId = useRef(0);
   
   // Senha
   const [showSenhaModal, setShowSenhaModal] = useState(false);
@@ -192,47 +194,49 @@ export default function ClientesContent() {
   };
 
   // ==================== BUSCAR CLIENTES ====================
-  const fetchClientes = async () => {
+  const fetchClientes = useCallback(async (term: string) => {
+    const requestId = ++fetchRequestId.current;
+
     try {
-      setLoading(true);
-      
       let query = supabase
         .from("clientes")
-        .select("*", { count: 'exact' })
+        .select("*", { count: "exact" })
         .or(`created_by.eq.${user!.id},created_by.is.null`);
       
-      if (searchTerm) {
-        query = query.or(
-          `razao_social.ilike.%${searchTerm}%,` +
-          `nome_fantasia.ilike.%${searchTerm}%,` +
-          `nome.ilike.%${searchTerm}%,` +
-          `sobrenome.ilike.%${searchTerm}%,` +
-          `cnpj.ilike.%${searchTerm}%,` +
-          `cpf.ilike.%${searchTerm}%,` +
-          `email.ilike.%${searchTerm}%,` +
-          `telefone.ilike.%${searchTerm}%`
-        );
+      if (term) {
+        const searchFilter =
+          `razao_social.ilike.%${term}%,` +
+          `nome_fantasia.ilike.%${term}%,` +
+          `nome.ilike.%${term}%,` +
+          `sobrenome.ilike.%${term}%,` +
+          `cnpj.ilike.%${term}%,` +
+          `cpf.ilike.%${term}%,` +
+          `email.ilike.%${term}%,` +
+          `telefone.ilike.%${term}%`;
+        query = query.or(searchFilter);
       }
-      
-      const { count, error: countError } = await query;
-      if (countError) throw countError;
-      
-      setTotalCount(count || 0);
-      setTotalPages(Math.ceil((count || 0) / ITEMS_PER_PAGE));
-      
-      const { data, error } = await query
+
+      const { data, count, error } = await query
         .order("created_at", { ascending: false })
         .range((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE - 1);
       
       if (error) throw error;
+      if (requestId !== fetchRequestId.current) return;
+
+      const resultCount = count || 0;
+      setTotalCount(resultCount);
+      setTotalPages(Math.max(1, Math.ceil(resultCount / ITEMS_PER_PAGE)));
       setClientes(data || []);
     } catch (error) {
+      if (requestId !== fetchRequestId.current) return;
       console.error("Erro ao buscar clientes:", error);
       Swal.fire('Erro!', 'Erro ao carregar clientes', 'error');
     } finally {
-      setLoading(false);
+      if (requestId === fetchRequestId.current) {
+        setHasLoaded(true);
+      }
     }
-  };
+  }, [currentPage, user]);
 
   // ==================== SALVAR CLIENTE (MANTENDO AS MÁSCARAS) ====================
   const handleSubmit = async (e: React.FormEvent) => {
@@ -291,7 +295,7 @@ export default function ClientesContent() {
       }
 
       resetForm();
-      fetchClientes();
+      fetchClientes(searchTerm.trim());
     } catch (error: any) {
       console.error("Erro ao salvar cliente:", error);
       
@@ -373,7 +377,7 @@ export default function ClientesContent() {
       Swal.fire('Sucesso!', 'Senha alterada com sucesso!', 'success');
       setNovaSenha("");
       setShowSenhaModal(false);
-      fetchClientes();
+      fetchClientes(searchTerm.trim());
     } catch (error) {
       Swal.fire('Erro!', 'Erro ao alterar senha', 'error');
     } finally {
@@ -404,7 +408,7 @@ export default function ClientesContent() {
         if (clientes.length === 1 && currentPage > 1) {
           setCurrentPage(currentPage - 1);
         } else {
-          fetchClientes();
+          fetchClientes(searchTerm.trim());
         }
       } catch (error) {
         Swal.fire('Erro!', 'Erro ao excluir cliente', 'error');
@@ -448,19 +452,18 @@ export default function ClientesContent() {
 
   // Effects
   useEffect(() => {
-    if (user) fetchClientes();
-  }, [user, searchTerm, currentPage]);
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm.trim());
+    }, 600);
 
-  if (loading) {
-    return (
-      <div className="p-6">
-        <div className="flex items-center justify-center h-64">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <span className="ml-2 text-lg">Carregando...</span>
-        </div>
-      </div>
-    );
-  }
+    return () => window.clearTimeout(timeoutId);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    if (user && searchTerm.trim() === debouncedSearchTerm) {
+      fetchClientes(debouncedSearchTerm);
+    }
+  }, [user, searchTerm, debouncedSearchTerm, currentPage, fetchClientes]);
 
   // ==================== RENDER ====================
   return (
@@ -772,7 +775,7 @@ export default function ClientesContent() {
             <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Buscar por nome, documento, email ou telefone..."
-              className="pl-8"
+              className="pl-8 pr-9"
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
@@ -782,11 +785,14 @@ export default function ClientesContent() {
           </div>
         </CardHeader>
         <CardContent>
+          <div>
           <div className="space-y-3 xl:hidden">
             {clientes.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                Nenhum cliente encontrado.
-              </p>
+              hasLoaded ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  Nenhum cliente encontrado.
+                </p>
+              ) : null
             ) : (
               clientes.map((cliente) => (
                 <article
@@ -896,11 +902,13 @@ export default function ClientesContent() {
             </TableHeader>
             <TableBody>
               {clientes.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center">
-                    Nenhum cliente encontrado.
-                  </TableCell>
-                </TableRow>
+                hasLoaded ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center">
+                      Nenhum cliente encontrado.
+                    </TableCell>
+                  </TableRow>
+                ) : null
               ) : (
                 clientes.map((cliente) => (
                   <TableRow key={cliente.id}>
@@ -979,8 +987,9 @@ export default function ClientesContent() {
             />
           )}
           
-          <div className="text-sm text-muted-foreground mt-2">
+          <div className="mt-2 text-sm text-muted-foreground" aria-live="polite">
             Total: {totalCount} cliente(s)
+          </div>
           </div>
         </CardContent>
       </Card>

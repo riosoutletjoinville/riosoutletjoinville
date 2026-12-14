@@ -91,6 +91,7 @@ export default function HeroCarousel({ banners = [] }: HeroCarouselProps) {
               src={slide.imagem_url}
               alt={slide.titulo}
               fill
+              sizes="100vw"
               className="object-cover"
               priority={index === 0}
             />

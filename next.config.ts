@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
     localPatterns: [
       {
         pathname: "/api/image-proxy",
+      },
+      {
+        pathname: "/banners/**",
         search: "",
       },
       {
